@@ -19,6 +19,9 @@ const DEFAULT_CAM_PITCH = 0.22;
 const BASE_FOV_WIDESCREEN = 60;
 const WIDESCREEN_DIST = 6.8;
 const WIDESCREEN_TARGET_HEIGHT = 1.82;
+const BASE_FOV_PORTRAIT = 68;
+const PORTRAIT_DIST = 7.8;
+const PORTRAIT_TARGET_HEIGHT = 1.55;
 
 // Anatomical segment lengths (meters) for exact foot-to-ground contact math
 const THIGH_LEN = 0.4;
@@ -637,11 +640,20 @@ export function createPlayer(scene, world, RAPIER, camera, spawnPosition) {
   const rayDir = { x: 0, y: -1, z: 0 };
   const camRayDir = { x: 0, y: 0, z: 1 };
 
-  const computeBaseCameraParams = () => ({
-    fov: BASE_FOV_WIDESCREEN,
-    distance: WIDESCREEN_DIST,
-    targetHeight: WIDESCREEN_TARGET_HEIGHT,
-  });
+  const computeBaseCameraParams = () => {
+    const isPortrait = camera.aspect < 1.0;
+    return isPortrait
+      ? {
+          fov: BASE_FOV_PORTRAIT,
+          distance: PORTRAIT_DIST,
+          targetHeight: PORTRAIT_TARGET_HEIGHT,
+        }
+      : {
+          fov: BASE_FOV_WIDESCREEN,
+          distance: WIDESCREEN_DIST,
+          targetHeight: WIDESCREEN_TARGET_HEIGHT,
+        };
+  };
 
   const snapCameraBehind = () => {
     const { fov, distance, targetHeight } = computeBaseCameraParams();

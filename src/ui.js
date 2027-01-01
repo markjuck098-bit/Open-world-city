@@ -49,24 +49,6 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
       </div>
     </div>
 
-    <div class="rotate-prompt" id="rotate-prompt" role="status" aria-live="polite">
-      <svg class="rotate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="6" y="3" width="12" height="18" rx="2" />
-        <path d="M12 18h.01" />
-      </svg>
-      <span>Rotate phone for best 16:9 experience</span>
-      <button
-        type="button"
-        id="btn-dismiss-rotate"
-        class="rotate-dismiss-btn"
-        aria-label="Dismiss rotate prompt"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
-    </div>
-
     <div class="joystick-zone" id="joystick-zone" aria-label="Movement thumbstick">
       <div class="joystick-base">
         <span class="joystick-tick up" aria-hidden="true"></span>
@@ -116,8 +98,6 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   const btnSprint = hudRoot.querySelector('#btn-sprint');
   const btnJump = hudRoot.querySelector('#btn-jump');
   const btnRespawn = hudRoot.querySelector('#btn-respawn');
-  const rotatePrompt = hudRoot.querySelector('#rotate-prompt');
-  const btnDismissRotate = hudRoot.querySelector('#btn-dismiss-rotate');
   const fpsEl = hudRoot.querySelector('#hud-fps');
   const speedEl = hudRoot.querySelector('#hud-speed');
   const headingEl = hudRoot.querySelector('#hud-heading');
@@ -240,7 +220,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     if (e.pointerType === 'mouse' && e.button === 0) {
       beginLook(e, canvasContainer);
     } else if (e.pointerType === 'touch') {
-      // Also allow dragging directly across the right side of the letterboxed canvas
+      // Also allow dragging directly across the right side of the canvas
       const rect = canvasContainer.getBoundingClientRect();
       if (e.clientX >= rect.left + rect.width * 0.44) {
         beginLook(e, canvasContainer);
@@ -300,13 +280,6 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     setSprintVisual();
     haptic(12);
     if (callbacks.onRespawn) callbacks.onRespawn();
-  };
-
-  // Dismissible portrait rotation hint
-  const onDismissRotate = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    rotatePrompt.classList.add('is-dismissed');
   };
 
   // Keyboard fallback
@@ -426,8 +399,6 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   btnSprint.addEventListener('pointerleave', onSprintUp);
 
   btnRespawn.addEventListener('pointerdown', onRespawnClick);
-  btnDismissRotate.addEventListener('click', onDismissRotate);
-  btnDismissRotate.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.addEventListener('keydown', onKeyDown, { passive: false });
   window.addEventListener('keyup', onKeyUp);
@@ -517,7 +488,6 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     btnSprint.removeEventListener('pointerleave', onSprintUp);
 
     btnRespawn.removeEventListener('pointerdown', onRespawnClick);
-    btnDismissRotate.removeEventListener('click', onDismissRotate);
 
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);

@@ -112,15 +112,9 @@ async function bootstrap() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasContainer.appendChild(renderer.domElement);
 
-  const getContainerSize = () => {
-    const rect = canvasContainer.getBoundingClientRect();
-    const width = Math.max(1, Math.round(rect.width || window.innerWidth));
-    const height = Math.max(1, Math.round(rect.height || window.innerHeight));
-    return { width, height };
-  };
-
-  const initialSize = getContainerSize();
-  renderer.setSize(initialSize.width, initialSize.height, false);
+  const initialWidth = Math.max(1, window.innerWidth);
+  const initialHeight = Math.max(1, window.innerHeight);
+  renderer.setSize(initialWidth, initialHeight, false);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON_HAZE_COLOR);
@@ -132,10 +126,11 @@ async function bootstrap() {
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.56;
 
-  // Strictly widescreen 16:9 third-person perspective camera
+  // Responsive third-person perspective camera matching the true viewport aspect
+  const initialFov = initialWidth < initialHeight ? 68 : 60;
   const camera = new THREE.PerspectiveCamera(
-    60,
-    initialSize.width / initialSize.height,
+    initialFov,
+    initialWidth / initialHeight,
     0.2,
     1100
   );
@@ -191,10 +186,11 @@ async function bootstrap() {
     );
   };
 
-  // Resize & orientation handling (reads actual canvasContainer box for crisp 16:9 fit)
+  // Resize & orientation handling using the true window viewport dimensions
   let resizeTimer = 0;
   const handleResize = () => {
-    const { width, height } = getContainerSize();
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(getMobileSafeDpr());
@@ -205,9 +201,6 @@ async function bootstrap() {
     handleResize();
     resizeTimer = window.setTimeout(handleResize, 160);
   };
-  const resizeObserver =
-    typeof ResizeObserver === 'function' ? new ResizeObserver(handleResize) : null;
-  if (resizeObserver) resizeObserver.observe(canvasContainer);
   window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', onOrientationChange);
   if (window.visualViewport) {
@@ -341,7 +334,6 @@ async function bootstrap() {
     () => {
       cancelAnimationFrame(rafId);
       clearTimeout(resizeTimer);
-      if (resizeObserver) resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', onOrientationChange);
       if (window.visualViewport) {
