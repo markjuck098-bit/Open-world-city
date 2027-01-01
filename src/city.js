@@ -76,32 +76,34 @@ function createAsphaltMaps(repeatCount) {
   const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
   const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
 
-  cCtx.fillStyle = '#555c67';
+  // Dark gritty dusk asphalt base (matches coastal sunset reference)
+  cCtx.fillStyle = '#363b45';
   cCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = 'rgb(228, 228, 228)';
+  rCtx.fillStyle = 'rgb(214, 214, 214)';
   rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128, 128, 128)';
   bCtx.fillRect(0, 0, size, size);
 
   const rand = mulberry32(101);
 
-  // Seamless radial weathering blotches (dust & darker wear patches)
-  for (let i = 0; i < 42; i++) {
+  // Seamless weathering & subtle damp sheen patches catching sunset sky & streetlights
+  for (let i = 0; i < 48; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const rad = 28 + rand() * 88;
-    const isDark = rand() > 0.45;
+    const rad = 28 + rand() * 96;
+    const isDamp = rand() > 0.42;
     for (const ox of [-size, 0, size]) {
       for (const oy of [-size, 0, size]) {
         if (x + ox + rad < 0 || x + ox - rad > size || y + oy + rad < 0 || y + oy - rad > size) continue;
         const cGrad = cCtx.createRadialGradient(x + ox, y + oy, 4, x + ox, y + oy, rad);
-        cGrad.addColorStop(0, isDark ? 'rgba(40, 44, 50, 0.17)' : 'rgba(134, 138, 142, 0.12)');
+        cGrad.addColorStop(0, isDamp ? 'rgba(18, 21, 28, 0.28)' : 'rgba(92, 96, 104, 0.16)');
         cGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         cCtx.fillStyle = cGrad;
         cCtx.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
 
         const rGrad = rCtx.createRadialGradient(x + ox, y + oy, 4, x + ox, y + oy, rad);
-        rGrad.addColorStop(0, isDark ? 'rgba(160, 160, 160, 0.45)' : 'rgba(246, 246, 246, 0.35)');
+        // Damp patches drop roughness low (~0.24) so streetlights & taillights shimmer cleanly
+        rGrad.addColorStop(0, isDamp ? 'rgba(62, 62, 62, 0.72)' : 'rgba(242, 242, 242, 0.45)');
         rGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         rCtx.fillStyle = rGrad;
         rCtx.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
@@ -109,15 +111,34 @@ function createAsphaltMaps(repeatCount) {
     }
   }
 
-  // Subtle asphalt tar seams
-  cCtx.strokeStyle = 'rgba(32, 36, 42, 0.2)';
-  rCtx.strokeStyle = 'rgba(148, 148, 148, 0.38)';
-  bCtx.strokeStyle = 'rgba(88, 88, 88, 0.42)';
-  for (let s = 0; s < 5; s++) {
+  // Elongated tire-track damp wear bands for believable specular streaks
+  for (let t = 0; t < 8; t++) {
+    const bandX = rand() * size;
+    const bandW = 14 + rand() * 22;
+    const gC = cCtx.createLinearGradient(bandX - bandW, 0, bandX + bandW, 0);
+    gC.addColorStop(0, 'rgba(0,0,0,0)');
+    gC.addColorStop(0.5, 'rgba(20, 24, 32, 0.18)');
+    gC.addColorStop(1, 'rgba(0,0,0,0)');
+    cCtx.fillStyle = gC;
+    cCtx.fillRect(bandX - bandW, 0, bandW * 2, size);
+
+    const gR = rCtx.createLinearGradient(bandX - bandW, 0, bandX + bandW, 0);
+    gR.addColorStop(0, 'rgba(0,0,0,0)');
+    gR.addColorStop(0.5, 'rgba(78, 78, 78, 0.62)');
+    gR.addColorStop(1, 'rgba(0,0,0,0)');
+    rCtx.fillStyle = gR;
+    rCtx.fillRect(bandX - bandW, 0, bandW * 2, size);
+  }
+
+  // Subtle asphalt tar cracks
+  cCtx.strokeStyle = 'rgba(18, 21, 26, 0.34)';
+  rCtx.strokeStyle = 'rgba(72, 72, 72, 0.62)';
+  bCtx.strokeStyle = 'rgba(76, 76, 76, 0.5)';
+  for (let s = 0; s < 6; s++) {
     let x = rand() * size;
-    cCtx.lineWidth = 1.5;
-    rCtx.lineWidth = 2.0;
-    bCtx.lineWidth = 1.5;
+    cCtx.lineWidth = 1.6;
+    rCtx.lineWidth = 2.4;
+    bCtx.lineWidth = 1.6;
     cCtx.beginPath();
     rCtx.beginPath();
     bCtx.beginPath();
@@ -135,28 +156,28 @@ function createAsphaltMaps(repeatCount) {
     bCtx.stroke();
   }
 
-  // Mineral aggregate speckle
+  // Fine mineral aggregate speckle
   for (let i = 0; i < 24000; i++) {
     const x = Math.floor(rand() * size);
     const y = Math.floor(rand() * size);
     const w = rand() > 0.72 ? 2 : 1;
     const h = rand() > 0.72 ? 2 : 1;
     const bright = rand();
-    if (bright > 0.65) {
-      const shade = 104 + Math.floor(rand() * 34);
-      cCtx.fillStyle = `rgba(${shade}, ${shade + 3}, ${shade + 6}, 0.28)`;
-      rCtx.fillStyle = 'rgba(182, 182, 182, 0.4)';
-      bCtx.fillStyle = 'rgba(186, 186, 186, 0.45)';
-    } else if (bright < 0.32) {
-      const shade = 44 + Math.floor(rand() * 20);
-      cCtx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 6}, 0.34)`;
-      rCtx.fillStyle = 'rgba(244, 244, 244, 0.45)';
-      bCtx.fillStyle = 'rgba(72, 72, 72, 0.5)';
+    if (bright > 0.66) {
+      const shade = 78 + Math.floor(rand() * 34);
+      cCtx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 5}, 0.28)`;
+      rCtx.fillStyle = 'rgba(155, 155, 155, 0.38)';
+      bCtx.fillStyle = 'rgba(188, 188, 188, 0.45)';
+    } else if (bright < 0.34) {
+      const shade = 26 + Math.floor(rand() * 18);
+      cCtx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 5}, 0.34)`;
+      rCtx.fillStyle = 'rgba(232, 232, 232, 0.42)';
+      bCtx.fillStyle = 'rgba(68, 68, 68, 0.52)';
     } else {
-      const shade = 74 + Math.floor(rand() * 24);
-      cCtx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 9}, 0.22)`;
-      rCtx.fillStyle = 'rgba(218, 218, 218, 0.3)';
-      bCtx.fillStyle = 'rgba(142, 142, 142, 0.3)';
+      const shade = 48 + Math.floor(rand() * 22);
+      cCtx.fillStyle = `rgba(${shade}, ${shade + 3}, ${shade + 8}, 0.22)`;
+      rCtx.fillStyle = 'rgba(202, 202, 202, 0.28)';
+      bCtx.fillStyle = 'rgba(140, 140, 140, 0.3)';
     }
     cCtx.fillRect(x, y, w, h);
     rCtx.fillRect(x, y, w, h);
@@ -1030,22 +1051,217 @@ function attachWindSway(material, windUniform, amplitude = 0.095) {
 }
 
 // =============================================================================
-// Sky Dome Shader (Tone-mapped & Color-space Matched to Scene Fog)
+// Coastal Palm Trees, Sleek Sports Cars & Dusk Glow Decals
 // =============================================================================
 
-function createSkyDome(sunDirection, horizonColorHex = 0xdcebf7) {
-  const skyGeo = new THREE.SphereGeometry(760, 32, 20);
+function createPalmBarkMaps() {
+  const size = 128;
+  const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
+  const rand = mulberry32(612);
+
+  cCtx.fillStyle = '#6c5848';
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = 'rgb(128,128,128)';
+  bCtx.fillRect(0, 0, size, size);
+
+  for (let y = 0; y < size; y += 8) {
+    const shade = 68 + Math.floor(rand() * 28);
+    cCtx.fillStyle = `rgb(${shade + 22}, ${shade + 8}, ${shade - 4})`;
+    cCtx.fillRect(0, y, size, 4);
+    cCtx.fillStyle = `rgba(38, 28, 20, 0.55)`;
+    cCtx.fillRect(0, y + 4, size, 3);
+    bCtx.fillStyle = 'rgb(190,190,190)';
+    bCtx.fillRect(0, y, size, 4);
+    bCtx.fillStyle = 'rgb(76,76,76)';
+    bCtx.fillRect(0, y + 4, size, 3);
+  }
+  return {
+    map: configureTex(cCan, true, 1, 5),
+    bumpMap: configureTex(bCan, false, 1, 5),
+  };
+}
+
+function createPalmTrunkGeometry() {
+  const height = 10.6;
+  const segsY = 14;
+  const radSegs = 8;
+  const geo = new THREE.CylinderGeometry(0.14, 0.34, height, radSegs, segsY);
+  geo.translate(0, height / 2, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = y / height;
+    // Gentle organic California coastal palm curve + subtle bark rings
+    const bendX = Math.sin(t * Math.PI * 0.65) * 0.58;
+    const bendZ = t * t * 0.28;
+    const flare = t < 0.1 ? 1 + (0.1 - t) * 2.2 : 1;
+    const ring = 1 + Math.sin(y * 9.5) * 0.04;
+    pos.setX(i, pos.getX(i) * flare * ring + bendX);
+    pos.setZ(i, pos.getZ(i) * flare * ring + bendZ);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createPalmCrownGeometry() {
+  const parts = [];
+  const frondCount = 11;
+  const colorA = new THREE.Color(0x3a6435);
+  const colorB = new THREE.Color(0x1f3a20);
+
+  for (let f = 0; f < frondCount; f++) {
+    const yaw = (f / frondCount) * Math.PI * 2 + (f % 2) * 0.14;
+    const tier = f % 3 === 0 ? 0.28 : f % 3 === 1 ? 0.0 : -0.24;
+    const len = 3.1 + (f % 2) * 0.45;
+    const segs = 7;
+
+    const verts = [];
+    const colors = [];
+    const indices = [];
+
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs;
+      const dist = t * len;
+      const arch = Math.sin(t * Math.PI * 0.85) * (0.95 + tier) - t * t * (1.28 - tier * 0.4);
+      const halfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * 0.46;
+      const droop = halfW * 0.34;
+      const col = new THREE.Color().lerpColors(colorB, colorA, 0.35 + t * 0.65);
+
+      // Left edge, center spine, right edge (V-profile arched feathery frond)
+      verts.push(-halfW, arch - droop, dist);
+      verts.push(0, arch + 0.05, dist);
+      verts.push(halfW, arch - droop, dist);
+
+      for (let k = 0; k < 3; k++) colors.push(col.r, col.g, col.b);
+
+      if (s < segs) {
+        const b = s * 3;
+        indices.push(b, b + 3, b + 1, b + 1, b + 3, b + 4);
+        indices.push(b + 1, b + 4, b + 2, b + 2, b + 4, b + 5);
+      }
+    }
+
+    const frondGeo = new THREE.BufferGeometry();
+    frondGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    frondGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    frondGeo.setIndex(indices);
+    frondGeo.rotateY(yaw);
+    // Offset crown apex to match tip of curved palm trunk (x=0.52, z=0.28)
+    frondGeo.translate(0.52, 0, 0.28);
+    frondGeo.computeVertexNormals();
+    parts.push(frondGeo);
+  }
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+function createSportsCarBodyGeometry() {
+  const parts = [];
+  const addBox = (w, h, d, x, y, z, rx = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    g.translate(x, y, z);
+    parts.push(prepareForMerge(g));
+  };
+
+  // Low-slung supercar chassis (+Z is front of car)
+  addBox(1.88, 0.42, 4.35, 0, 0.48, 0);
+  // Sloped front hood wedge
+  addBox(1.78, 0.24, 1.35, 0, 0.65, 1.38, 0.14);
+  // Rear muscular haunches/deck
+  addBox(1.92, 0.3, 1.4, 0, 0.72, -1.32, -0.05);
+  // Cabin roofline shell
+  addBox(1.48, 0.4, 1.62, 0, 1.0, -0.18);
+  // Subtle low rear wing / ducktail spoiler
+  addBox(1.84, 0.08, 0.28, 0, 0.94, -2.02);
+  addBox(0.08, 0.14, 0.22, -0.7, 0.85, -1.96);
+  addBox(0.08, 0.14, 0.22, 0.7, 0.85, -1.96);
+  // Front splitter lip
+  addBox(1.86, 0.09, 0.32, 0, 0.26, 2.08);
+  // Rear diffuser
+  addBox(1.76, 0.16, 0.22, 0, 0.3, -2.08);
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+function createSportsCarGlassGeometry() {
+  const parts = [];
+  const addBox = (w, h, d, x, y, z, rx = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    g.translate(x, y, z);
+    parts.push(prepareForMerge(g));
+  };
+  // Raked windshield
+  addBox(1.38, 0.42, 0.06, 0, 0.92, 0.76, -0.78);
+  // Fastback rear glass
+  addBox(1.34, 0.36, 0.06, 0, 0.96, -1.04, 0.95);
+  // Side windows
+  addBox(1.52, 0.28, 1.38, 0, 0.97, -0.18);
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+function createSportsCarWheelsGeometry() {
+  const parts = [];
+  const positions = [
+    [-0.92, 0.33, 1.35],
+    [0.92, 0.33, 1.35],
+    [-0.95, 0.35, -1.32],
+    [0.95, 0.35, -1.32],
+  ];
+  for (const [x, y, z] of positions) {
+    const r = z < 0 ? 0.35 : 0.33;
+    const g = new THREE.CylinderGeometry(r, r, 0.28, 14);
+    g.rotateZ(Math.PI / 2);
+    g.translate(x, y, z);
+    parts.push(prepareForMerge(g));
+  }
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+function createGlowPoolTexture(innerRgba, midRgba) {
+  const size = 128;
+  const { canvas, ctx } = makeCanvas(size);
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, innerRgba);
+  grad.addColorStop(0.45, midRgba);
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return configureTex(canvas, true);
+}
+
+// =============================================================================
+// Sky Dome Shader (Coastal Sunset / Twilight w/ Wispy Backlit Clouds)
+// =============================================================================
+
+function createSkyDome(sunDirection, horizonColorHex = 0x8f7476) {
+  const skyGeo = new THREE.SphereGeometry(760, 36, 22);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
     uniforms: {
-      uTopColor: { value: new THREE.Color(0x1a72d4) },
-      uMidColor: { value: new THREE.Color(0x4ea8f0) },
+      uTopColor: { value: new THREE.Color(0x1f2d45) },
+      uMidColor: { value: new THREE.Color(0x4c5875) },
       uHorizonColor: { value: new THREE.Color(horizonColorHex) },
-      uSunWarmColor: { value: new THREE.Color(0xffe1ad) },
-      uSunColor: { value: new THREE.Color(0xfff0c8) },
+      uSunWarmColor: { value: new THREE.Color(0xf6a972) },
+      uSunPeakColor: { value: new THREE.Color(0xffd7a3) },
       uSunDir: { value: sunDirection.clone().normalize() },
+      uTime: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -1060,30 +1276,74 @@ function createSkyDome(sunDirection, horizonColorHex = 0xdcebf7) {
       uniform vec3 uMidColor;
       uniform vec3 uHorizonColor;
       uniform vec3 uSunWarmColor;
-      uniform vec3 uSunColor;
+      uniform vec3 uSunPeakColor;
       uniform vec3 uSunDir;
+      uniform float uTime;
       varying vec3 vWorldDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p *= 2.05;
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
 
-        // Bright sunny blue gradient emerging cleanly right above the soft horizon haze
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.14, h));
-        col = mix(col, uTopColor, smoothstep(0.14, 0.72, h));
+        // Coastal dusk gradient: deep slate zenith -> twilight violet mid -> warm rose-apricot horizon
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.2, h));
+        col = mix(col, uTopColor, smoothstep(0.18, 0.72, h));
 
-        // Subtle golden-hour horizon warmth near the sun azimuth
+        // Warm peach-amber sunset band sweeping low around the sun azimuth
         vec2 horiz = dir.xz;
         float horizLen = length(horiz);
         vec2 sunHorizDir = normalize(uSunDir.xz);
-        float sunAzimuth = horizLen > 0.001 ? pow(max(dot(horiz / horizLen, sunHorizDir), 0.0), 3.0) : 0.0;
-        float hazeBand = pow(1.0 - h, 8.5);
-        col = mix(col, mix(uHorizonColor, uSunWarmColor, sunAzimuth * 0.55), hazeBand * 0.85);
+        float sunAzimuth = horizLen > 0.001 ? pow(max(dot(horiz / horizLen, sunHorizDir), 0.0), 1.6) : 0.0;
+        float hazeBand = pow(1.0 - h, 5.2);
+        col = mix(col, mix(uHorizonColor, uSunWarmColor, 0.3 + sunAzimuth * 0.62), hazeBand * 0.78);
 
-        // Soft Mie scattering halo + crisp sun disc
+        // Low golden sunset halo & crisp fading sun disc
         float sunDot = max(dot(dir, uSunDir), 0.0);
-        float halo = pow(sunDot, 10.0) * 0.22 + pow(sunDot, 48.0) * 0.32;
-        float disc = smoothstep(0.9972, 0.9992, sunDot) * 1.1;
-        col += uSunColor * (halo + disc);
+        float halo = pow(sunDot, 5.0) * 0.28 + pow(sunDot, 26.0) * 0.4;
+        float disc = smoothstep(0.9968, 0.9992, sunDot) * 0.9;
+        col += uSunPeakColor * (halo + disc) * smoothstep(0.0, 0.04, h + 0.02);
+
+        // Dramatic wispy backlit stratocumulus dusk clouds visible down the palm boulevard
+        if (dir.y > 0.01) {
+          vec2 cloudUV = dir.xz / (dir.y + 0.24) * 1.15 + vec2(uTime * 0.004, 0.0);
+          float c1 = fbm(cloudUV * vec2(1.15, 0.9));
+          float c2 = fbm(cloudUV * 2.3 + vec2(3.7, -1.9));
+          float density = smoothstep(0.38, 0.69, c1 * 0.76 + c2 * 0.32);
+          float horizonFade = smoothstep(0.01, 0.08, h) * (1.0 - smoothstep(0.7, 0.96, h));
+          vec3 cloudShadow = vec3(0.18, 0.19, 0.3);
+          vec3 cloudLit = mix(vec3(0.78, 0.5, 0.48), vec3(1.0, 0.68, 0.46), sunAzimuth * 0.75 + pow(sunDot, 3.0) * 0.45);
+          float litMask = smoothstep(0.28, 0.76, c2) * (0.3 + sunAzimuth * 0.7);
+          vec3 cloudCol = mix(cloudShadow, cloudLit, litMask);
+          col = mix(col, cloudCol, density * horizonFade * 0.85);
+        }
 
         if (dir.y < 0.0) {
           col = uHorizonColor;
@@ -1184,9 +1444,9 @@ export function createCity(
     map: asphaltMaps.map,
     roughnessMap: asphaltMaps.roughnessMap,
     bumpMap: asphaltMaps.bumpMap,
-    bumpScale: 0.045,
+    bumpScale: 0.055,
     roughness: 1.0,
-    metalness: 0.04,
+    metalness: 0.16,
   });
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.receiveShadow = true;
@@ -1360,10 +1620,14 @@ export function createCity(
   const lampPoles = [];
   const lampArms = [];
   const lampBulbs = [];
+  const lampPools = [];
+  const lampHalos = [];
 
   const treeTrunks = [];
   const treeCanopies = [];
   const treeColors = [];
+  const palmTrunks = [];
+  const palmCrowns = [];
 
   const planterBoxes = [];
   const planterSoils = [];
@@ -1548,6 +1812,8 @@ export function createCity(
     lampPoles.push({ x, y: SIDEWALK_HEIGHT + poleH / 2, z, sx: 1, sy: 1, sz: 1 });
     const dirX = Math.sin(rotY);
     const dirZ = Math.cos(rotY);
+    const bx = x + dirX * 1.55;
+    const bz = z + dirZ * 1.55;
     lampArms.push({
       x: x + dirX * 0.85,
       y: SIDEWALK_HEIGHT + poleH - 0.15,
@@ -1558,17 +1824,60 @@ export function createCity(
       sz: 1,
     });
     lampBulbs.push({
-      x: x + dirX * 1.55,
+      x: bx,
       y: SIDEWALK_HEIGHT + poleH - 0.3,
-      z: z + dirZ * 1.55,
+      z: bz,
       ry: rotY,
       sx: 1,
       sy: 1,
       sz: 1,
     });
+    // Soft warm amber light pool cast onto damp asphalt below the lamp head
+    lampPools.push({
+      x: bx + dirX * 0.65,
+      y: 0.032,
+      z: bz + dirZ * 0.65,
+      sx: 10.5,
+      sy: 1,
+      sz: 10.5,
+    });
+    // Soft amber halo around fixture head
+    lampHalos.push({
+      x: bx,
+      y: SIDEWALK_HEIGHT + poleH - 0.35,
+      z: bz,
+      sx: 2.1,
+      sy: 2.1,
+      sz: 2.1,
+    });
     // Subtle AO contact disc at streetlamp base
     radialAODecals.push({ x, y: SIDEWALK_HEIGHT + 0.009, z, sx: 0.95, sy: 1, sz: 0.95 });
     addStaticCylinderCollider(world, RAPIER, x, SIDEWALK_HEIGHT + poleH / 2, z, poleH / 2, 0.14);
+  };
+
+  const pushPalm = (x, z, scale = 1) => {
+    const ry = rand() * Math.PI * 2;
+    const trunkH = 10.6 * scale;
+    palmTrunks.push({
+      x,
+      y: SIDEWALK_HEIGHT - 0.04,
+      z,
+      ry,
+      sx: scale,
+      sy: scale,
+      sz: scale,
+    });
+    palmCrowns.push({
+      x,
+      y: SIDEWALK_HEIGHT + trunkH - 0.35 * scale,
+      z,
+      ry,
+      sx: scale,
+      sy: scale,
+      sz: scale,
+    });
+    radialAODecals.push({ x, y: SIDEWALK_HEIGHT + 0.009, z, sx: 1.55 * scale, sy: 1, sz: 1.55 * scale });
+    addStaticCylinderCollider(world, RAPIER, x, SIDEWALK_HEIGHT + trunkH * 0.45, z, trunkH * 0.45, 0.24 * scale);
   };
 
   const pushTree = (x, z, scale = 1) => {
@@ -1645,12 +1954,15 @@ export function createCity(
         pushStreetlight(cx - lampInset, cz + lampInset, -Math.PI * 0.5);
       }
 
-      // Mid-block boulevard trees & low curb planters along inner avenues
+      // Mid-block coastal palm trees & low curb planters along inner avenues
       if (bx === 3 || bx === 4) {
         const treeSide = bx === 3 ? 13.6 : -13.6;
-        pushTree(cx + treeSide, cz - 3.5, 0.86 + rand() * 0.18);
-        pushTree(cx + treeSide, cz + 5.5, 0.82 + rand() * 0.18);
-        pushPlanter(cx + treeSide, cz + 1.0, Math.PI / 2, 0.96);
+        pushPalm(cx + treeSide, cz - 5.2, 0.92 + rand() * 0.22);
+        pushPalm(cx + treeSide, cz + 5.6, 0.86 + rand() * 0.24);
+        if (bz >= 2 && bz <= 5) {
+          pushPalm(cx + treeSide, cz + 0.4, 1.0 + rand() * 0.2);
+        }
+        pushPlanter(cx + treeSide, cz + 2.8, Math.PI / 2, 0.92);
         if (bz === 3 || bz === 4) {
           pushPlanter(cx + treeSide, cz - 8.2, Math.PI / 2, 0.88);
         }
@@ -1851,9 +2163,9 @@ export function createCity(
       metalnessMap: maps.metalnessMap,
       bumpMap: maps.bumpMap,
       bumpScale: 0.08,
-      emissive: 0xffeed2,
+      emissive: 0xffcf91,
       emissiveMap: maps.emissiveMap,
-      emissiveIntensity: 0.24,
+      emissiveIntensity: 0.62,
       roughness: 1.0,
       metalness: 1.0,
     });
@@ -1950,16 +2262,66 @@ export function createCity(
 
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x313c4c, metalness: 0.72, roughness: 0.34 });
   const bulbMat = new THREE.MeshStandardMaterial({
-    color: 0xfff6dc,
-    emissive: 0xffd57d,
-    emissiveIntensity: 0.75,
-    roughness: 0.22,
+    color: 0xffe8b5,
+    emissive: 0xffb34d,
+    emissiveIntensity: 2.35,
+    roughness: 0.18,
   });
 
   cityGroup.add(buildInstanced(poleGeo, poleMat, lampPoles, null, { castShadow: true, receiveShadow: true }));
   cityGroup.add(buildInstanced(armGeo, poleMat, lampArms, null, { castShadow: false }));
   cityGroup.add(buildInstanced(bulbGeo, bulbMat, lampBulbs, null, { castShadow: false }));
   track(poleGeo, poleMat, armGeo, bulbGeo, bulbMat);
+
+  // Additive warm amber streetlight pools on damp asphalt & fixture halos (zero PointLight cost!)
+  const amberPoolTex = createGlowPoolTexture('rgba(255, 196, 112, 0.28)', 'rgba(255, 152, 68, 0.1)');
+  const amberPoolMat = new THREE.MeshBasicMaterial({
+    map: amberPoolTex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  if (lampPools.length) {
+    cityGroup.add(buildInstanced(markPlaneGeo, amberPoolMat, lampPools, null, { renderOrder: 1 }));
+  }
+  const haloGeo = new THREE.SphereGeometry(0.62, 14, 10);
+  const haloMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uColor: { value: new THREE.Color(0xffb454) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPos = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vNormalView = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        float ndv = max(dot(normalize(vNormalView), normalize(vViewDir)), 0.0);
+        float glow = pow(ndv, 3.8) * 0.58;
+        gl_FragColor = vec4(uColor * glow, glow);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  if (lampHalos.length) {
+    cityGroup.add(buildInstanced(haloGeo, haloMat, lampHalos, null, { renderOrder: 2 }));
+  }
+  track(amberPoolTex, amberPoolMat, haloGeo, haloMat);
 
   // Organic multi-cluster trees with tapered furrowed bark & subtle shader wind sway
   const barkMaps = createBarkMaps();
@@ -2004,6 +2366,31 @@ export function createCity(
     foliageMaps.roughnessMap,
     foliageMaps.bumpMap
   );
+
+  // Coastal California palm trees lining the central sunset boulevard
+  const palmBarkMaps = createPalmBarkMaps();
+  const palmTrunkGeo = createPalmTrunkGeometry();
+  const palmTrunkMat = new THREE.MeshStandardMaterial({
+    map: palmBarkMaps.map,
+    bumpMap: palmBarkMaps.bumpMap,
+    bumpScale: 0.075,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+  const palmCrownGeo = createPalmCrownGeometry();
+  const palmCrownMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.68,
+    metalness: 0.04,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+  attachWindSway(palmCrownMat, windUniform, 0.18);
+  if (palmTrunks.length) {
+    cityGroup.add(buildInstanced(palmTrunkGeo, palmTrunkMat, palmTrunks, null, { castShadow: true, receiveShadow: true }));
+    cityGroup.add(buildInstanced(palmCrownGeo, palmCrownMat, palmCrowns, null, { castShadow: true, receiveShadow: true }));
+  }
+  track(palmBarkMaps.map, palmBarkMaps.bumpMap, palmTrunkGeo, palmTrunkMat, palmCrownGeo, palmCrownMat);
 
   // Low curb planters & swaying organic shrubs
   const planterMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.85, metalness: 0.02 });
@@ -2086,6 +2473,255 @@ export function createCity(
   addStaticBoxCollider(world, RAPIER, -wallOffset, 5, 0, wallThick, 10, wallSpan);
   addStaticBoxCollider(world, RAPIER, wallOffset, 5, 0, wallThick, 10, wallSpan);
 
+  // =========================================================================
+  // Coastal Dusk Sports Car Traffic (Batched InstancedMesh — ~7 draw calls!)
+  // =========================================================================
+  const carColorsPalette = [
+    0xf2b71c, // signature sunset yellow supercar
+    0xc93535, // crimson red
+    0xcfd7e2, // metallic silver
+    0x274c82, // midnight cobalt
+    0xe8eaed, // pearl white
+    0x3f4652, // stealth graphite
+  ];
+
+  const trafficCars = [];
+  const laneRoads = [-84, -42, 0, 42, 84];
+  const LANE_OFFSET = 3.0;
+  const ROAD_LIMIT = HALF_SPAN - 10;
+
+  // Hero opening boulevard cars visible right at spawn on central avenue (z = -16..-28)
+  trafficCars.push({ axis: 'z', road: 0, dir: 1, pos: -21, speed: 12.2, baseSpeed: 12.2, color: 0xf2b71c });
+  trafficCars.push({ axis: 'z', road: 0, dir: -1, pos: -28, speed: 13.0, baseSpeed: 13.0, color: 0xd13838 });
+  trafficCars.push({ axis: 'x', road: -42, dir: 1, pos: -18, speed: 11.4, baseSpeed: 11.4, color: 0xf2b71c });
+  trafficCars.push({ axis: 'x', road: 0, dir: -1, pos: 34, speed: 11.8, baseSpeed: 11.8, color: 0xcfd7e2 });
+
+  // Populate remaining avenues for lively coastal city traffic
+  for (let i = 0; i < 20; i++) {
+    const axis = i % 2 === 0 ? 'z' : 'x';
+    const road = laneRoads[i % laneRoads.length];
+    const dir = i % 4 < 2 ? 1 : -1;
+    let pos = -ROAD_LIMIT + ((i * 57) % (ROAD_LIMIT * 2));
+    // Keep opening spawn intersection completely clear on initial frame
+    if (road === 0 && Math.abs(pos) < 16) pos += pos >= 0 ? 28 : -28;
+    const baseSpeed = 9.5 + (i % 5) * 1.4;
+    const color = carColorsPalette[(i + 1) % carColorsPalette.length];
+    trafficCars.push({ axis, road, dir, pos, speed: baseSpeed, baseSpeed, color });
+  }
+
+  const carBodyGeo = createSportsCarBodyGeometry();
+  const carGlassGeo = createSportsCarGlassGeometry();
+  const carWheelsGeo = createSportsCarWheelsGeometry();
+  const lampPairGeo = new THREE.BoxGeometry(0.42, 0.14, 0.08);
+  const tailBarGeo = new THREE.BoxGeometry(1.56, 0.12, 0.08);
+  const carGlowPlaneGeo = new THREE.PlaneGeometry(1, 1);
+  carGlowPlaneGeo.rotateX(-Math.PI / 2);
+
+  const carBodyMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.24,
+    metalness: 0.62,
+  });
+  const carGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x161d29,
+    roughness: 0.08,
+    metalness: 0.85,
+  });
+  const carWheelMat = new THREE.MeshStandardMaterial({
+    color: 0x14171d,
+    roughness: 0.72,
+    metalness: 0.18,
+  });
+  const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf });
+  const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff2f2f });
+
+  const headlightPoolTex = createGlowPoolTexture('rgba(255, 240, 195, 0.42)', 'rgba(255, 224, 155, 0.12)');
+  const headlightPoolMat = new THREE.MeshBasicMaterial({
+    map: headlightPoolTex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const taillightPoolTex = createGlowPoolTexture('rgba(255, 48, 36, 0.42)', 'rgba(255, 28, 22, 0.12)');
+  const taillightPoolMat = new THREE.MeshBasicMaterial({
+    map: taillightPoolTex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+
+  const carCount = trafficCars.length;
+  const carBodyMesh = new THREE.InstancedMesh(carBodyGeo, carBodyMat, carCount);
+  const carGlassMesh = new THREE.InstancedMesh(carGlassGeo, carGlassMat, carCount);
+  const carWheelMesh = new THREE.InstancedMesh(carWheelsGeo, carWheelMat, carCount);
+  const carHeadL = new THREE.InstancedMesh(lampPairGeo, headlightMat, carCount);
+  const carHeadR = new THREE.InstancedMesh(lampPairGeo, headlightMat, carCount);
+  const carTailMesh = new THREE.InstancedMesh(tailBarGeo, taillightMat, carCount);
+  const carHeadPoolMesh = new THREE.InstancedMesh(carGlowPlaneGeo, headlightPoolMat, carCount);
+  const carTailPoolMesh = new THREE.InstancedMesh(carGlowPlaneGeo, taillightPoolMat, carCount);
+
+  carBodyMesh.castShadow = true;
+  carBodyMesh.receiveShadow = true;
+  carBodyMesh.frustumCulled = false;
+  carGlassMesh.frustumCulled = false;
+  carWheelMesh.castShadow = true;
+  carWheelMesh.frustumCulled = false;
+  carHeadL.frustumCulled = false;
+  carHeadR.frustumCulled = false;
+  carTailMesh.frustumCulled = false;
+  carHeadPoolMesh.frustumCulled = false;
+  carTailPoolMesh.frustumCulled = false;
+  carHeadPoolMesh.renderOrder = 2;
+  carTailPoolMesh.renderOrder = 2;
+
+  const tmpColor = new THREE.Color();
+  for (let i = 0; i < carCount; i++) {
+    tmpColor.setHex(trafficCars[i].color);
+    carBodyMesh.setColorAt(i, tmpColor);
+  }
+  carBodyMesh.instanceColor.needsUpdate = true;
+
+  cityGroup.add(
+    carBodyMesh,
+    carGlassMesh,
+    carWheelMesh,
+    carHeadL,
+    carHeadR,
+    carTailMesh,
+    carHeadPoolMesh,
+    carTailPoolMesh
+  );
+  track(
+    carBodyGeo,
+    carGlassGeo,
+    carWheelsGeo,
+    lampPairGeo,
+    tailBarGeo,
+    carGlowPlaneGeo,
+    carBodyMat,
+    carGlassMat,
+    carWheelMat,
+    headlightMat,
+    taillightMat,
+    headlightPoolTex,
+    headlightPoolMat,
+    taillightPoolTex,
+    taillightPoolMat
+  );
+
+  const carDummy = new THREE.Object3D();
+  const trafficCoords = trafficCars.map(() => ({ x: 0, z: 0, axis: 'z', dir: 1 }));
+  let lastTrafficTime = 0;
+
+  const updateTraffic = (dt, playerPos) => {
+    for (let i = 0; i < carCount; i++) {
+      const car = trafficCars[i];
+      let targetSpeed = car.baseSpeed;
+
+      // Compute current world coordinates & forward vector
+      let cx, cz, ry, fx, fz;
+      if (car.axis === 'z') {
+        cx = car.road - car.dir * LANE_OFFSET;
+        cz = car.pos;
+        ry = car.dir > 0 ? 0 : Math.PI;
+        fx = 0;
+        fz = car.dir;
+      } else {
+        cx = car.pos;
+        cz = car.road + car.dir * LANE_OFFSET;
+        ry = car.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        fx = car.dir;
+        fz = 0;
+      }
+
+      // Smooth braking avoidance if player stands directly in car's forward lane
+      if (playerPos) {
+        const dx = playerPos.x - cx;
+        const dz = playerPos.z - cz;
+        const ahead = dx * fx + dz * fz;
+        const lateral = Math.abs(-dx * fz + dz * fx);
+        if (ahead > 0.5 && ahead < 8.5 && lateral < 2.2) {
+          targetSpeed = ahead < 4.5 ? 0 : car.baseSpeed * 0.3;
+        }
+      }
+
+      car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 6.5);
+      car.pos += car.dir * car.speed * dt;
+      if (car.pos > ROAD_LIMIT) car.pos -= ROAD_LIMIT * 2;
+      if (car.pos < -ROAD_LIMIT) car.pos += ROAD_LIMIT * 2;
+
+      if (car.axis === 'z') {
+        cx = car.road - car.dir * LANE_OFFSET;
+        cz = car.pos;
+      } else {
+        cx = car.pos;
+        cz = car.road + car.dir * LANE_OFFSET;
+      }
+
+      trafficCoords[i].x = cx;
+      trafficCoords[i].z = cz;
+      trafficCoords[i].axis = car.axis;
+      trafficCoords[i].dir = car.dir;
+
+      carDummy.position.set(cx, 0, cz);
+      carDummy.rotation.set(0, ry, 0);
+      carDummy.scale.set(1, 1, 1);
+      carDummy.updateMatrix();
+      carBodyMesh.setMatrixAt(i, carDummy.matrix);
+      carGlassMesh.setMatrixAt(i, carDummy.matrix);
+      carWheelMesh.setMatrixAt(i, carDummy.matrix);
+
+      // Right vector (+X local rotated by ry)
+      const rx = fz;
+      const rz = -fx;
+
+      // Headlights left/right front bumper
+      carDummy.position.set(cx + fx * 2.16 - rx * 0.62, 0.52, cz + fz * 2.16 - rz * 0.62);
+      carDummy.rotation.set(0, ry, 0);
+      carDummy.scale.set(1, 1, 1);
+      carDummy.updateMatrix();
+      carHeadL.setMatrixAt(i, carDummy.matrix);
+
+      carDummy.position.set(cx + fx * 2.16 + rx * 0.62, 0.52, cz + fz * 2.16 + rz * 0.62);
+      carDummy.updateMatrix();
+      carHeadR.setMatrixAt(i, carDummy.matrix);
+
+      // Red taillight LED bar rear
+      carDummy.position.set(cx - fx * 2.16, 0.62, cz - fz * 2.16);
+      carDummy.updateMatrix();
+      carTailMesh.setMatrixAt(i, carDummy.matrix);
+
+      // Additive warm headlight road cone pool & red taillight sheen reflection pool
+      carDummy.position.set(cx + fx * 6.2, 0.036, cz + fz * 6.2);
+      carDummy.rotation.set(0, ry, 0);
+      carDummy.scale.set(4.6, 1, 10.5);
+      carDummy.updateMatrix();
+      carHeadPoolMesh.setMatrixAt(i, carDummy.matrix);
+
+      carDummy.position.set(cx - fx * 4.4, 0.035, cz - fz * 4.4);
+      carDummy.scale.set(4.0, 1, 6.2);
+      carDummy.updateMatrix();
+      carTailPoolMesh.setMatrixAt(i, carDummy.matrix);
+    }
+
+    carBodyMesh.instanceMatrix.needsUpdate = true;
+    carGlassMesh.instanceMatrix.needsUpdate = true;
+    carWheelMesh.instanceMatrix.needsUpdate = true;
+    carHeadL.instanceMatrix.needsUpdate = true;
+    carHeadR.instanceMatrix.needsUpdate = true;
+    carTailMesh.instanceMatrix.needsUpdate = true;
+    carHeadPoolMesh.instanceMatrix.needsUpdate = true;
+    carTailPoolMesh.instanceMatrix.needsUpdate = true;
+  };
+
+  updateTraffic(0, null);
+
   // Unchanged spawn in the open central intersection facing north (-Z)
   const spawnPosition = new THREE.Vector3(0, 1.0, 2.0);
 
@@ -2095,15 +2731,24 @@ export function createCity(
       blocks: BLOCKS * BLOCKS,
       buildings: totalBuildingColliders,
       streetlights: lampPoles.length,
-      trees: treeTrunks.length,
+      trees: treeTrunks.length + palmTrunks.length,
+      palms: palmTrunks.length,
+      traffic: carCount,
       planters: planterBoxes.length,
       benches: benchTransforms.length,
       balconies: balconies.length,
       manholes: manholes.length,
     },
-    update(camera, elapsedTimeSec = 0) {
+    getTrafficSnapshot() {
+      return trafficCoords;
+    },
+    update(camera, elapsedTimeSec = 0, playerPos = null) {
+      const dt = Math.min(0.05, Math.max(0, elapsedTimeSec - lastTrafficTime));
+      lastTrafficTime = elapsedTimeSec;
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
+      sky.mat.uniforms.uTime.value = elapsedTimeSec;
       windUniform.uWindTime.value = elapsedTimeSec;
+      updateTraffic(dt, playerPos);
     },
     dispose() {
       scene.remove(cityGroup);

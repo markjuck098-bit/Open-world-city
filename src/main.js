@@ -9,10 +9,10 @@ const MAX_FRAME_DT = 0.05;
 const MAX_SUBSTEPS = 4;
 const SHADOW_RANGE = 48;
 const SHADOW_MAP_SIZE = 1024;
-// Warm golden late-afternoon sun sweeping diagonally over the right shoulder
-const SUN_DIR = new THREE.Vector3(0.7, 0.48, 0.53).normalize();
-// Shared exact hex color across scene background, distance fog, and sky dome horizon
-const HORIZON_HAZE_COLOR = 0xdcebf7;
+// Low coastal sunset sun sweeping diagonally ahead-left down the boulevard
+const SUN_DIR = new THREE.Vector3(-0.42, 0.25, -0.87).normalize();
+// Shared exact hex color across scene background, distance fog, and dusk sky dome horizon
+const HORIZON_HAZE_COLOR = 0x8f7476;
 
 function createProceduralEnvironment(renderer, sunDir, horizonHex) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -23,11 +23,11 @@ function createProceduralEnvironment(renderer, sunDir, horizonHex) {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      uTopColor: { value: new THREE.Color(0x1f76d6) },
-      uMidColor: { value: new THREE.Color(0x63b5f2) },
+      uTopColor: { value: new THREE.Color(0x213049) },
+      uMidColor: { value: new THREE.Color(0x525d7a) },
       uHorizonColor: { value: new THREE.Color(horizonHex) },
-      uGroundColor: { value: new THREE.Color(0x8e8070) },
-      uSunColor: { value: new THREE.Color(0xffe7b8) },
+      uGroundColor: { value: new THREE.Color(0x463a3a) },
+      uSunColor: { value: new THREE.Color(0xffbf82) },
       uSunDir: { value: sunDir.clone().normalize() },
     },
     vertexShader: /* glsl */ `
@@ -49,13 +49,13 @@ function createProceduralEnvironment(renderer, sunDir, horizonHex) {
         vec3 d = normalize(vDir);
         vec3 col;
         if (d.y >= 0.0) {
-          col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.22, d.y));
-          col = mix(col, uTopColor, smoothstep(0.2, 0.85, d.y));
+          col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.24, d.y));
+          col = mix(col, uTopColor, smoothstep(0.22, 0.85, d.y));
         } else {
           col = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.35, d.y));
         }
         float sunDot = max(dot(d, uSunDir), 0.0);
-        col += uSunColor * (pow(sunDot, 12.0) * 0.35 + smoothstep(0.985, 0.999, sunDot) * 2.2);
+        col += uSunColor * (pow(sunDot, 7.0) * 0.45 + smoothstep(0.985, 0.999, sunDot) * 2.4);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -73,6 +73,18 @@ function getMobileSafeDpr() {
   const raw = window.devicePixelRatio || 1;
   const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   return Math.min(raw, isTouch ? 1.75 : 2);
+}
+
+// Logical landscape stage size (when phone is upright portrait, CSS rotates .app-root 90deg!)
+function getLandscapeStageSize() {
+  const vw = Math.max(1, window.innerWidth);
+  const vh = Math.max(1, window.innerHeight);
+  const isPortrait = vw < vh;
+  return {
+    width: isPortrait ? vh : vw,
+    height: isPortrait ? vw : vh,
+    isPortrait,
+  };
 }
 
 const canvasContainer = document.getElementById('canvas-container');
@@ -107,39 +119,37 @@ async function bootstrap() {
   renderer.setPixelRatio(getMobileSafeDpr());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasContainer.appendChild(renderer.domElement);
 
-  const initialWidth = Math.max(1, window.innerWidth);
-  const initialHeight = Math.max(1, window.innerHeight);
-  renderer.setSize(initialWidth, initialHeight, false);
+  const initialStage = getLandscapeStageSize();
+  renderer.setSize(initialStage.width, initialStage.height, false);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON_HAZE_COLOR);
-  // Soft horizon haze finishes well inside the 960m ground apron so zero dome/world edge is visible
-  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, 74, 272);
+  // Soft rose-lavender dusk horizon haze seamlessly matching the sunset sky dome
+  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, 78, 275);
 
-  // Lightweight procedural coastal sky environment map for realistic glass/metal reflections
+  // Coastal dusk PMREM environment map for glossy supercars, glass, and damp road reflections
   const envRT = createProceduralEnvironment(renderer, SUN_DIR, HORIZON_HAZE_COLOR);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.56;
+  scene.environmentIntensity = 0.72;
 
-  // Responsive third-person perspective camera matching the true viewport aspect
-  const initialFov = initialWidth < initialHeight ? 68 : 60;
+  // Always-widescreen landscape third-person perspective camera
   const camera = new THREE.PerspectiveCamera(
-    initialFov,
-    initialWidth / initialHeight,
+    58,
+    initialStage.width / initialStage.height,
     0.2,
     1100
   );
 
-  // Warm golden-hour / bright coastal daylight lighting rig (balanced with PMREM environment)
-  const hemiLight = new THREE.HemisphereLight(0xaad8ff, 0xaa8663, 0.92);
+  // Coastal sunset twilight lighting rig (cool slate sky fill vs warm peach-amber horizon sun)
+  const hemiLight = new THREE.HemisphereLight(0x8899c4, 0x5c463d, 0.94);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffdfa8, 2.42);
+  const sunLight = new THREE.DirectionalLight(0xffb57a, 2.15);
   sunLight.position.copy(SUN_DIR).multiplyScalar(92);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
@@ -154,9 +164,9 @@ async function bootstrap() {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Subtle cool sky bounce opposite the sun so shadowed facades remain crisp and colorful
-  const fillLight = new THREE.DirectionalLight(0xafd5f7, 0.34);
-  fillLight.position.set(-SUN_DIR.x * 55, 28, -SUN_DIR.z * 55);
+  // Cool twilight rim/fill bounce opposite the sunset so player & street remain readable
+  const fillLight = new THREE.DirectionalLight(0x7c9dd4, 0.62);
+  fillLight.position.set(-SUN_DIR.x * 55, 24, -SUN_DIR.z * 55);
   scene.add(fillLight);
 
   // Build modular world, player, and touch HUD
@@ -186,11 +196,10 @@ async function bootstrap() {
     );
   };
 
-  // Resize & orientation handling using the true window viewport dimensions
+  // Resize & orientation handling (always maintains landscape canvas aspect!)
   let resizeTimer = 0;
   const handleResize = () => {
-    const width = Math.max(1, window.innerWidth);
-    const height = Math.max(1, window.innerHeight);
+    const { width, height } = getLandscapeStageSize();
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(getMobileSafeDpr());
@@ -306,7 +315,7 @@ async function bootstrap() {
 
     const tel = player.getTelemetry();
     updateSunShadowFollow(tel.x, tel.z);
-    city.update(camera, elapsedSec);
+    city.update(camera, elapsedSec, tel);
 
     renderer.render(scene, camera);
 
@@ -324,6 +333,7 @@ async function bootstrap() {
       speed: tel.speed,
       heading: tel.heading,
     });
+    ui.updateMinimap(tel, city.getTrafficSnapshot());
   };
 
   rafId = requestAnimationFrame(frame);

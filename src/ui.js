@@ -1,6 +1,14 @@
 const DEADZONE = 0.08;
 const TOUCH_LOOK_SENSITIVITY = 0.0054;
 const MOUSE_LOOK_SENSITIVITY = 0.004;
+const BLOCK_PITCH = 42;
+const HALF_CITY = 174;
+const PARK_CENTERS = [
+  [-63, -63],
+  [63, 63],
+  [-105, 105],
+  [105, -105],
+];
 
 function haptic(ms) {
   try {
@@ -12,28 +20,59 @@ function haptic(ms) {
   }
 }
 
+function isStageRotated() {
+  return window.innerWidth < window.innerHeight;
+}
+
+// Convert viewport (clientX, clientY) -> logical landscape stage coordinates (handles CSS rotate(90deg)!)
+function toStageCoords(clientX, clientY) {
+  if (!isStageRotated()) {
+    return { x: clientX, y: clientY };
+  }
+  return { x: clientY, y: window.innerWidth - clientX };
+}
+
 export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   hudRoot.innerHTML = `
     <div class="look-zone" id="look-zone" aria-label="Drag to rotate camera"></div>
 
     <div class="hud-top-bar">
-      <div class="hud-pill" aria-label="Performance and movement status">
-        <span class="hud-stat">
-          <span class="hud-stat-value" id="hud-fps">60</span>
-          <span class="hud-stat-label">FPS</span>
-        </span>
-        <span class="hud-divider" aria-hidden="true"></span>
-        <span class="hud-stat">
-          <span class="hud-stat-value" id="hud-speed">0.0</span>
-          <span class="hud-stat-label">m/s</span>
-        </span>
-        <span class="hud-divider" aria-hidden="true"></span>
-        <span class="hud-stat">
-          <span class="hud-stat-value" id="hud-heading">N</span>
-        </span>
+      <div class="hud-top-left">
+        <div class="minimap-wrap" aria-label="City radar minimap">
+          <canvas id="minimap-canvas" class="minimap-canvas" width="128" height="128"></canvas>
+        </div>
+        <div class="hud-pill" aria-label="Performance and movement status">
+          <span class="hud-stat">
+            <span class="hud-stat-value" id="hud-fps">60</span>
+            <span class="hud-stat-label">FPS</span>
+          </span>
+          <span class="hud-divider" aria-hidden="true"></span>
+          <span class="hud-stat">
+            <span class="hud-stat-value" id="hud-speed">0.0</span>
+            <span class="hud-stat-label">m/s</span>
+          </span>
+          <span class="hud-divider" aria-hidden="true"></span>
+          <span class="hud-stat">
+            <span class="hud-stat-value" id="hud-heading">N</span>
+          </span>
+        </div>
       </div>
 
       <div class="hud-top-actions">
+        <button
+          type="button"
+          id="btn-fullscreen"
+          class="hud-icon-btn"
+          aria-label="Lock fullscreen landscape mode"
+          title="Fullscreen Landscape"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+            <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </button>
         <button
           type="button"
           id="btn-respawn"
@@ -98,6 +137,9 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   const btnSprint = hudRoot.querySelector('#btn-sprint');
   const btnJump = hudRoot.querySelector('#btn-jump');
   const btnRespawn = hudRoot.querySelector('#btn-respawn');
+  const btnFullscreen = hudRoot.querySelector('#btn-fullscreen');
+  const minimapCanvas = hudRoot.querySelector('#minimap-canvas');
+  const minimapCtx = minimapCanvas.getContext('2d');
   const fpsEl = hudRoot.querySelector('#hud-fps');
   const speedEl = hudRoot.querySelector('#hud-speed');
   const headingEl = hudRoot.querySelector('#hud-heading');
@@ -127,9 +169,11 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   const syncJoystickBounds = () => {
     const rect = joyZone.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    joyCenterX = rect.left + rect.width / 2;
-    joyCenterY = rect.top + rect.height / 2;
-    joyMaxRadius = Math.max(28, rect.width * 0.36);
+    const center = toStageCoords(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    joyCenterX = center.x;
+    joyCenterY = center.y;
+    const diameter = isStageRotated() ? rect.height : rect.width;
+    joyMaxRadius = Math.max(28, diameter * 0.36);
   };
 
   const setSprintVisual = () => {
@@ -147,8 +191,9 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   };
 
   const updateJoystickFromEvent = (e) => {
-    const dx = e.clientX - joyCenterX;
-    const dy = e.clientY - joyCenterY;
+    const pt = toStageCoords(e.clientX, e.clientY);
+    const dx = pt.x - joyCenterX;
+    const dy = pt.y - joyCenterY;
     const dist = Math.hypot(dx, dy);
     const clampedDist = Math.min(dist, joyMaxRadius);
     const scale = dist > 0.001 ? clampedDist / dist : 0;
@@ -166,7 +211,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
       const nx = dx / (dist || 1);
       const ny = dy / (dist || 1);
       joyX = nx * remapped;
-      joyY = -ny * remapped; // screen up -> +1 forward
+      joyY = -ny * remapped; // stage up -> +1 forward
     }
   };
 
@@ -203,8 +248,9 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     e.preventDefault();
     lookPointerId = e.pointerId;
     lookPointerType = e.pointerType || 'touch';
-    lastLookX = e.clientX;
-    lastLookY = e.clientY;
+    const pt = toStageCoords(e.clientX, e.clientY);
+    lastLookX = pt.x;
+    lastLookY = pt.y;
     try {
       targetEl.setPointerCapture(e.pointerId);
     } catch {
@@ -220,9 +266,9 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     if (e.pointerType === 'mouse' && e.button === 0) {
       beginLook(e, canvasContainer);
     } else if (e.pointerType === 'touch') {
-      // Also allow dragging directly across the right side of the canvas
-      const rect = canvasContainer.getBoundingClientRect();
-      if (e.clientX >= rect.left + rect.width * 0.44) {
+      const stageW = isStageRotated() ? window.innerHeight : window.innerWidth;
+      const pt = toStageCoords(e.clientX, e.clientY);
+      if (pt.x >= stageW * 0.44) {
         beginLook(e, canvasContainer);
       }
     }
@@ -231,10 +277,11 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   const onLookMove = (e) => {
     if (e.pointerId !== lookPointerId) return;
     e.preventDefault();
-    const dx = e.clientX - lastLookX;
-    const dy = e.clientY - lastLookY;
-    lastLookX = e.clientX;
-    lastLookY = e.clientY;
+    const pt = toStageCoords(e.clientX, e.clientY);
+    const dx = pt.x - lastLookX;
+    const dy = pt.y - lastLookY;
+    lastLookX = pt.x;
+    lastLookY = pt.y;
     const sens = lookPointerType === 'mouse' ? MOUSE_LOOK_SENSITIVITY : TOUCH_LOOK_SENSITIVITY;
     lookDeltaX += dx * sens;
     lookDeltaY += dy * sens;
@@ -280,6 +327,27 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     setSprintVisual();
     haptic(12);
     if (callbacks.onRespawn) callbacks.onRespawn();
+  };
+
+  // Optional one-tap fullscreen + hardware landscape lock (Android Chrome / supported browsers)
+  const onFullscreenClick = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    haptic(10);
+    try {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          await screen.orientation.lock('landscape');
+        }
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Gracefully ignored on browsers that restrict orientation lock (e.g., iOS Safari / desktop)
+    }
   };
 
   // Keyboard fallback
@@ -399,6 +467,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   btnSprint.addEventListener('pointerleave', onSprintUp);
 
   btnRespawn.addEventListener('pointerdown', onRespawnClick);
+  btnFullscreen.addEventListener('pointerdown', onFullscreenClick);
 
   window.addEventListener('keydown', onKeyDown, { passive: false });
   window.addEventListener('keyup', onKeyUp);
@@ -417,6 +486,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   let lastFpsStr = '';
   let lastSpeedStr = '';
   let lastHeadingStr = '';
+  let lastMinimapTime = 0;
 
   const getInput = () => {
     const moveX = joyPointerId !== null ? joyX : keyMoveState.x;
@@ -458,6 +528,126 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     }
   };
 
+  // GTA-style rotating circular radar minimap (~20 Hz throttle for zero mobile CPU spike)
+  const updateMinimap = (tel, traffic) => {
+    if (!minimapCtx || !tel) return;
+    const now = performance.now();
+    if (now - lastMinimapTime < 45) return;
+    lastMinimapTime = now;
+
+    const ctx = minimapCtx;
+    const size = 128;
+    const cx = size / 2;
+    const cy = size / 2;
+    const rad = 58;
+    const scale = 0.56; // pixels per meter (~103 m visible radius)
+
+    ctx.clearRect(0, 0, size, size);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Base dark ocean/coastal backdrop matching dusk city tone
+    ctx.fillStyle = '#21303b';
+    ctx.fillRect(0, 0, size, size);
+
+    // Rotate map world opposite camera yaw so UP always matches look direction
+    ctx.translate(cx, cy);
+    ctx.rotate(tel.camYaw);
+    ctx.translate(-tel.x * scale, -tel.z * scale);
+
+    // City landmass block plate
+    ctx.fillStyle = '#2f343b';
+    ctx.fillRect(-HALF_CITY * scale, -HALF_CITY * scale, HALF_CITY * 2 * scale, HALF_CITY * 2 * scale);
+
+    // Green pocket parks
+    ctx.fillStyle = '#33523b';
+    for (const [px, pz] of PARK_CENTERS) {
+      ctx.fillRect((px - 15) * scale, (pz - 15) * scale, 30 * scale, 30 * scale);
+    }
+
+    // Road grid avenues
+    ctx.fillStyle = '#5e6570';
+    for (let r = 0; r <= 8; r++) {
+      const coord = (-HALF_CITY + 6 + r * BLOCK_PITCH) * scale;
+      ctx.fillRect(coord - 3.3, -HALF_CITY * scale, 6.6, HALF_CITY * 2 * scale);
+      ctx.fillRect(-HALF_CITY * scale, coord - 3.3, HALF_CITY * 2 * scale, 6.6);
+    }
+
+    // Subtle central boulevard highlight
+    ctx.fillStyle = 'rgba(130, 198, 138, 0.22)';
+    ctx.fillRect(-3.4, -HALF_CITY * scale, 6.8, HALF_CITY * 2 * scale);
+
+    // Live cruising traffic car blips
+    if (traffic) {
+      for (let i = 0; i < traffic.length; i++) {
+        const car = traffic[i];
+        ctx.fillStyle = i === 0 || i === 2 ? '#f5c23b' : 'rgba(235, 240, 248, 0.85)';
+        ctx.beginPath();
+        ctx.arc(car.x * scale, car.z * scale, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+
+    // Subtle player view cone + crisp white chevron at center
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 22, -Math.PI * 0.68, -Math.PI * 0.32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 7.5);
+    ctx.lineTo(cx + 5.5, cy + 5.5);
+    ctx.lineTo(cx, cy + 2.5);
+    ctx.lineTo(cx - 5.5, cy + 5.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Thin GTA-style green health & cyan armor outer ring segments
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(10, 14, 20, 0.65)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad + 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Health arc (left-bottom green)
+    ctx.strokeStyle = '#4bb86b';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad + 2.5, Math.PI * 0.56, Math.PI * 0.98);
+    ctx.stroke();
+
+    // Armor arc (right-bottom cyan-blue)
+    ctx.strokeStyle = '#45a8d6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad + 2.5, Math.PI * 0.02, Math.PI * 0.44);
+    ctx.stroke();
+
+    // Orbiting North ('N') badge along rim matching rotated heading
+    const nAngle = -Math.PI / 2 + tel.camYaw;
+    const nx = cx + Math.cos(nAngle) * (rad - 6);
+    const ny = cy + Math.sin(nAngle) * (rad - 6);
+    ctx.fillStyle = '#0d131c';
+    ctx.beginPath();
+    ctx.arc(nx, ny, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', nx, ny + 0.5);
+  };
+
   const dispose = () => {
     joyZone.removeEventListener('pointerdown', onJoyDown);
     joyZone.removeEventListener('pointermove', onJoyMove);
@@ -488,6 +678,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     btnSprint.removeEventListener('pointerleave', onSprintUp);
 
     btnRespawn.removeEventListener('pointerdown', onRespawnClick);
+    btnFullscreen.removeEventListener('pointerdown', onFullscreenClick);
 
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
@@ -506,6 +697,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     getInput,
     consumeLookDelta,
     updateStats,
+    updateMinimap,
     dispose,
   };
 }

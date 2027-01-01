@@ -13,15 +13,15 @@ const TURN_SPEED = 13.0;
 const COYOTE_TIME = 0.12;
 const JUMP_BUFFER_TIME = 0.13;
 
-const PITCH_MIN = 0.1;
+const PITCH_MIN = 0.08;
 const PITCH_MAX = 1.02;
-const DEFAULT_CAM_PITCH = 0.22;
-const BASE_FOV_WIDESCREEN = 60;
-const WIDESCREEN_DIST = 6.8;
-const WIDESCREEN_TARGET_HEIGHT = 1.82;
-const BASE_FOV_PORTRAIT = 68;
-const PORTRAIT_DIST = 7.8;
-const PORTRAIT_TARGET_HEIGHT = 1.55;
+const DEFAULT_CAM_PITCH = 0.14;
+const BASE_FOV_WIDESCREEN = 58;
+const WIDESCREEN_DIST = 6.2;
+const WIDESCREEN_TARGET_HEIGHT = 1.58;
+const BASE_FOV_PORTRAIT = 58;
+const PORTRAIT_DIST = 6.2;
+const PORTRAIT_TARGET_HEIGHT = 1.58;
 
 // Anatomical segment lengths (meters) for exact foot-to-ground contact math
 const THIGH_LEN = 0.4;
@@ -86,23 +86,30 @@ function createBomberFabricMaps() {
   const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
   const rand = mulberry32(901);
 
-  // Dark navy bomber shell nylon weave
-  cCtx.fillStyle = '#182538';
+  // Dark olive-brown weathered leather jacket grain
+  cCtx.fillStyle = '#3d3124';
   cCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, size, size);
 
-  for (let y = 0; y < size; y += 2) {
-    cCtx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(6,10,18,0.09)';
-    cCtx.fillRect(0, y, size, 1);
-    bCtx.fillStyle = y % 4 === 0 ? 'rgba(148,148,148,0.5)' : 'rgba(110,110,110,0.5)';
-    bCtx.fillRect(0, y, size, 1);
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 8 + rand() * 18;
+    const g = cCtx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, rand() > 0.5 ? 'rgba(92,72,52,0.16)' : 'rgba(22,17,12,0.2)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cCtx.fillStyle = g;
+    cCtx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1400; i++) {
     const x = Math.floor(rand() * size);
     const y = Math.floor(rand() * size);
-    cCtx.fillStyle = rand() > 0.5 ? 'rgba(70,96,134,0.08)' : 'rgba(10,16,26,0.08)';
+    const hi = rand() > 0.5;
+    cCtx.fillStyle = hi ? 'rgba(110,88,62,0.09)' : 'rgba(18,14,10,0.11)';
     cCtx.fillRect(x, y, 2, 1);
+    bCtx.fillStyle = hi ? 'rgba(164,164,164,0.45)' : 'rgba(92,92,92,0.45)';
+    bCtx.fillRect(x, y, 2, 2);
   }
 
   return {
@@ -117,17 +124,17 @@ function createCargoTwillMaps() {
   const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
   const rand = mulberry32(911);
 
-  // Dark charcoal matte cargo twill
-  cCtx.fillStyle = '#2a2e35';
+  // Dark indigo-slate fitted denim jeans weave
+  cCtx.fillStyle = '#253447';
   cCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, size, size);
 
-  cCtx.strokeStyle = 'rgba(255,255,255,0.03)';
+  cCtx.strokeStyle = 'rgba(160,185,220,0.055)';
   bCtx.strokeStyle = 'rgba(155,155,155,0.45)';
   cCtx.lineWidth = 1;
   bCtx.lineWidth = 1;
-  for (let i = -size; i < size * 2; i += 4) {
+  for (let i = -size; i < size * 2; i += 3) {
     cCtx.beginPath();
     cCtx.moveTo(i, 0);
     cCtx.lineTo(i + size, size);
@@ -137,8 +144,8 @@ function createCargoTwillMaps() {
     bCtx.lineTo(i + size, size);
     bCtx.stroke();
   }
-  for (let i = 0; i < 900; i++) {
-    cCtx.fillStyle = rand() > 0.5 ? 'rgba(120,126,136,0.07)' : 'rgba(18,20,24,0.1)';
+  for (let i = 0; i < 1100; i++) {
+    cCtx.fillStyle = rand() > 0.5 ? 'rgba(84,108,138,0.09)' : 'rgba(14,20,30,0.12)';
     cCtx.fillRect(rand() * size, rand() * size, 2, 2);
   }
   return {
@@ -151,12 +158,12 @@ function createHairTexture() {
   const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(921);
-  ctx.fillStyle = '#1b1614';
+  ctx.fillStyle = '#332419';
   ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 460; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    ctx.strokeStyle = rand() > 0.55 ? 'rgba(64,52,44,0.38)' : 'rgba(10,8,8,0.48)';
+    ctx.strokeStyle = rand() > 0.52 ? 'rgba(92,68,48,0.42)' : 'rgba(22,15,10,0.5)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -167,16 +174,13 @@ function createHairTexture() {
 }
 
 function createFaceTexture() {
-  // UV sphere front (+Z) sits around u = 0.25? No — in Three.js SphereGeometry:
-  // phiStart=0 puts u=0 at +X, u=0.25 at -Z, u=0.5 at -X, u=0.75 at +Z?
-  // We avoid UV guesswork completely by orienting a dedicated face-feature group on +Z!
   const size = 128;
   const { canvas, ctx } = makeCanvas(size);
-  ctx.fillStyle = '#dfb08a';
+  ctx.fillStyle = '#d39f79';
   ctx.fillRect(0, 0, size, size);
   const rand = mulberry32(931);
   for (let i = 0; i < 650; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,228,200,0.08)' : 'rgba(168,118,86,0.06)';
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(248,214,185,0.08)' : 'rgba(155,106,74,0.07)';
     ctx.fillRect(rand() * size, rand() * size, 2, 2);
   }
   return configureTex(canvas, true);
@@ -216,40 +220,40 @@ function buildCharacterRig() {
   const skinTex = createFaceTexture();
   disposables.push(bomberMaps.map, bomberMaps.bumpMap, cargoMaps.map, cargoMaps.bumpMap, hairTex, skinTex);
 
-  // Outfit palette matching brief exactly
+  // Outfit palette matching coastal dusk reference screenshots
   const jacketMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: bomberMaps.map,
       bumpMap: bomberMaps.bumpMap,
-      bumpScale: 0.015,
-      roughness: 0.58,
-      metalness: 0.08,
+      bumpScale: 0.02,
+      roughness: 0.48,
+      metalness: 0.12,
     })
   );
-  const jacketTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x101927, roughness: 0.78, metalness: 0.04 })); // ribbed collar/cuffs/hem
-  const goldZipMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4c030, roughness: 0.28, metalness: 0.82 })); // subtle gold/yellow zipper trim
-  const teeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.86, metalness: 0.0 })); // white crew-neck tee
+  const jacketTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x26201a, roughness: 0.72, metalness: 0.06 })); // dark leather hem/cuffs
+  const bronzeZipMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9c8258, roughness: 0.36, metalness: 0.76 })); // muted brass zipper
+  const hoodieMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x282b31, roughness: 0.9, metalness: 0.02 })); // dark charcoal hoodie fleece
   const cargoMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: cargoMaps.map,
       bumpMap: cargoMaps.bumpMap,
-      bumpScale: 0.016,
+      bumpScale: 0.018,
       roughness: 0.86,
       metalness: 0.02,
     })
   );
-  const cargoSeamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.9, metalness: 0.02 }));
-  const bagMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.72, metalness: 0.12 })); // crossbody sling bag
-  const strapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x181b21, roughness: 0.84, metalness: 0.06 }));
-  const sneakerBlackMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.55, metalness: 0.06 }));
-  const sneakerWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf5f6f8, roughness: 0.5, metalness: 0.04 }));
-  const sneakerHeelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf5c42e, roughness: 0.42, metalness: 0.18 })); // yellow heel accent
+  const cargoSeamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a2433, roughness: 0.9, metalness: 0.02 }));
+  const bootLeatherMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.42, metalness: 0.14 }));
+  const bootSoleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0e0f12, roughness: 0.78, metalness: 0.06 }));
+  const eyeletMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x454a54, roughness: 0.34, metalness: 0.75 }));
   const skinMat = trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.66, metalness: 0.02 }));
-  const hairMat = trackMat(new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.88, metalness: 0.02 }));
+  const stubbleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b5240, roughness: 0.92, metalness: 0.0, transparent: true, opacity: 0.55 }));
+  const hairMat = trackMat(new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.86, metalness: 0.02 }));
+  const fadeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.9, metalness: 0.0 }));
   const eyeWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.28 }));
   const eyeDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.2 }));
-  const browMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c1512, roughness: 0.9 }));
-  const lipMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbd8168, roughness: 0.6 }));
+  const browMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2b1e16, roughness: 0.9 }));
+  const lipMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb47961, roughness: 0.6 }));
 
   const addMesh = (parent, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true) => {
     const m = new THREE.Mesh(geo(geometry), material);
@@ -261,121 +265,100 @@ function buildCharacterRig() {
     return m;
   };
 
-  // --- PELVIS / ROOT PIVOT (at y = 0.90 m so feet kiss y = 0.000 m exactly) ---
+  // --- PELVIS / ROOT PIVOT (at y = 0.90 m so boots kiss y = 0.000 m exactly) ---
   const pelvisPivot = new THREE.Group();
   pelvisPivot.name = 'Pelvis';
   pelvisPivot.position.set(0, PELVIS_REST_Y, 0);
   root.add(pelvisPivot);
 
-  // Pelvis / upper cargo seat block (sculpted rounded capsule-cylinder so hips never show gaps)
   const pelvisMesh = addMesh(pelvisPivot, new THREE.CylinderGeometry(0.165, 0.158, 0.17, 14), cargoMat, 0, 0.01, 0);
-  pelvisMesh.scale.set(1.12, 1.0, 0.78);
+  pelvisMesh.scale.set(1.1, 1.0, 0.78);
 
-  // Belt & subtle metallic buckle
-  const belt = addMesh(pelvisPivot, new THREE.CylinderGeometry(0.172, 0.172, 0.048, 14), cargoSeamMat, 0, 0.088, 0);
+  const belt = addMesh(pelvisPivot, new THREE.CylinderGeometry(0.17, 0.17, 0.046, 14), jacketTrimMat, 0, 0.088, 0);
   belt.scale.set(1.08, 1.0, 0.79);
-  addMesh(pelvisPivot, new THREE.BoxGeometry(0.06, 0.046, 0.025), goldZipMat, 0, 0.088, 0.135);
+  addMesh(pelvisPivot, new THREE.BoxGeometry(0.052, 0.042, 0.022), bronzeZipMat, 0, 0.088, 0.135);
 
-  // --- TORSO / CHEST PIVOT (waist joint) ---
+  // --- TORSO / CHEST PIVOT ---
   const torsoPivot = new THREE.Group();
   torsoPivot.name = 'Torso';
-  torsoPivot.position.set(0, 0.08, 0); // world y = 0.98
+  torsoPivot.position.set(0, 0.08, 0);
   pelvisPivot.add(torsoPivot);
 
-  // Bomber ribbed waist hem
   const waistHem = addMesh(torsoPivot, new THREE.CylinderGeometry(0.178, 0.17, 0.075, 16), jacketTrimMat, 0, 0.035, 0);
   waistHem.scale.set(1.1, 1.0, 0.8);
 
-  // Lower abdomen taper connecting smoothly to chest
   const midTorso = addMesh(torsoPivot, new THREE.CylinderGeometry(0.198, 0.175, 0.22, 16), jacketMat, 0, 0.15, 0);
   midTorso.scale.set(1.1, 1.0, 0.8);
 
-  // Upper chest pivot (breathing rise & shoulder counter-twist!)
   const chestPivot = new THREE.Group();
   chestPivot.name = 'Chest';
-  chestPivot.position.set(0, 0.23, 0); // world y = 1.21
+  chestPivot.position.set(0, 0.23, 0);
   torsoPivot.add(chestPivot);
 
-  // Sculpted broad athletic bomber jacket chest
+  // Sculpted athletic leather jacket chest & rounded shoulder yoke
   const chestMesh = addMesh(chestPivot, new THREE.CylinderGeometry(0.215, 0.194, 0.28, 16), jacketMat, 0, 0.11, 0);
   chestMesh.scale.set(1.12, 1.0, 0.79);
 
-  // Rounded upper shoulder yoke bridge (eliminates flat top boxiness)
   const yoke = addMesh(chestPivot, new THREE.SphereGeometry(0.195, 14, 10), jacketMat, 0, 0.22, 0);
   yoke.scale.set(1.22, 0.42, 0.78);
 
-  // Ribbed bomber stand collar
-  const collar = addMesh(chestPivot, new THREE.CylinderGeometry(0.095, 0.105, 0.068, 14), jacketTrimMat, 0, 0.275, 0.005);
-  collar.scale.set(1.04, 1.0, 0.96);
+  // Leather jacket stand collar
+  const collar = addMesh(chestPivot, new THREE.CylinderGeometry(0.104, 0.112, 0.068, 14), jacketTrimMat, 0, 0.27, 0.005);
+  collar.scale.set(1.06, 1.0, 0.98);
 
-  // White crew-neck tee visible down the open front of the navy bomber jacket
-  const teeFront = addMesh(chestPivot, new THREE.BoxGeometry(0.125, 0.41, 0.036), teeMat, 0, 0.065, 0.15);
-  teeFront.scale.set(1.0, 1.0, 1.0);
-  const teeNeck = addMesh(chestPivot, new THREE.CylinderGeometry(0.082, 0.088, 0.06, 12), teeMat, 0, 0.27, 0.014);
-  teeNeck.scale.set(1.0, 1.0, 0.95);
+  // Dark charcoal hoodie peeking down the open front + neck opening
+  addMesh(chestPivot, new THREE.BoxGeometry(0.112, 0.41, 0.036), hoodieMat, 0, 0.065, 0.15);
+  const hoodieNeck = addMesh(chestPivot, new THREE.CylinderGeometry(0.088, 0.094, 0.066, 12), hoodieMat, 0, 0.268, 0.012);
+  hoodieNeck.scale.set(1.04, 1.0, 0.96);
 
-  // Subtle gold/yellow zipper trim framing both lapels of the open bomber jacket + zip pull
-  addMesh(chestPivot, new THREE.BoxGeometry(0.015, 0.44, 0.02), goldZipMat, -0.066, 0.055, 0.16);
-  addMesh(chestPivot, new THREE.BoxGeometry(0.015, 0.44, 0.02), goldZipMat, 0.066, 0.055, 0.16);
-  addMesh(chestPivot, new THREE.BoxGeometry(0.022, 0.032, 0.024), goldZipMat, 0.068, 0.22, 0.168);
+  // Subtle dark brass zipper lapels framing the open leather jacket
+  addMesh(chestPivot, new THREE.BoxGeometry(0.014, 0.44, 0.02), bronzeZipMat, -0.064, 0.055, 0.16);
+  addMesh(chestPivot, new THREE.BoxGeometry(0.014, 0.44, 0.02), bronzeZipMat, 0.064, 0.055, 0.16);
 
-  // Subtle back vertical seam panel on bomber jacket for crisp rear silhouette
-  addMesh(chestPivot, new THREE.BoxGeometry(0.018, 0.42, 0.014), jacketTrimMat, 0, 0.05, -0.158, 0, 0, 0, false);
+  // Subtle rear vertical leather jacket panel seams & lower waist tabs (matches reference!)
+  addMesh(chestPivot, new THREE.BoxGeometry(0.012, 0.42, 0.014), jacketTrimMat, -0.1, 0.05, -0.156, 0, 0, 0, false);
+  addMesh(chestPivot, new THREE.BoxGeometry(0.012, 0.42, 0.014), jacketTrimMat, 0.1, 0.05, -0.156, 0, 0, 0, false);
+  addMesh(chestPivot, new THREE.BoxGeometry(0.4, 0.016, 0.018), jacketTrimMat, 0, 0.18, -0.162, 0, 0, 0, false);
 
-  // --- DIAGONAL CROSSBODY SLING BAG (front diagonal strap + contoured rear pack) ---
-  // Front diagonal strap (right shoulder -> left waist)
-  const frontStrap = addMesh(chestPivot, new THREE.BoxGeometry(0.052, 0.56, 0.022), strapMat, -0.01, 0.06, 0.172, 0, 0, -0.62);
-  frontStrap.scale.set(1.0, 1.0, 1.0);
-  // Subtle gold hardware buckle on chest strap
-  addMesh(chestPivot, new THREE.BoxGeometry(0.062, 0.036, 0.03), goldZipMat, -0.075, 0.12, 0.184, 0, 0, -0.62);
-
-  // Rear diagonal strap (matching loop across back)
-  addMesh(chestPivot, new THREE.BoxGeometry(0.052, 0.56, 0.022), strapMat, -0.01, 0.06, -0.162, 0, 0, -0.62);
-  // Shoulder strap arch over right shoulder
-  const shoulderStrap = addMesh(chestPivot, new THREE.TorusGeometry(0.088, 0.02, 8, 12, Math.PI), strapMat, 0.155, 0.22, 0.005, 0, Math.PI / 2, 0);
-  shoulderStrap.scale.set(1.05, 1.0, 1.25);
-
-  // Sleek contoured sling pack angled slightly on upper-left back (-Z side, clearly visible behind!)
-  const slingGroup = new THREE.Group();
-  slingGroup.position.set(-0.025, 0.065, -0.2);
-  slingGroup.rotation.z = -0.34;
-  chestPivot.add(slingGroup);
-
-  const packBody = addMesh(slingGroup, new THREE.BoxGeometry(0.24, 0.34, 0.11), bagMat, 0, 0, 0);
-  packBody.scale.set(1.0, 1.0, 1.0);
-  // Rounded top & bottom caps for contoured pack silhouette
-  const packTop = addMesh(slingGroup, new THREE.CylinderGeometry(0.055, 0.055, 0.24, 10), bagMat, 0, 0.17, 0, 0, 0, Math.PI / 2);
-  packTop.scale.set(1, 1, 1);
-  addMesh(slingGroup, new THREE.CylinderGeometry(0.055, 0.055, 0.24, 10), bagMat, 0, -0.17, 0, 0, 0, Math.PI / 2);
-  // Outer zip pocket + subtle gold zipper trim
-  addMesh(slingGroup, new THREE.BoxGeometry(0.19, 0.18, 0.032), cargoSeamMat, 0, -0.04, -0.056);
-  addMesh(slingGroup, new THREE.BoxGeometry(0.18, 0.018, 0.016), goldZipMat, 0, 0.05, -0.072);
-  addMesh(slingGroup, new THREE.BoxGeometry(0.026, 0.018, 0.018), goldZipMat, -0.05, 0.05, -0.076);
+  // --- SCULPTED CHARCOAL HOODIE HOOD RESTING ON UPPER BACK (iconic rear silhouette!) ---
+  const hoodGroup = new THREE.Group();
+  hoodGroup.position.set(0, 0.235, -0.075);
+  chestPivot.add(hoodGroup);
+  // Folded outer cowl wrapping around the back of the jacket collar
+  const hoodRing = addMesh(hoodGroup, new THREE.TorusGeometry(0.118, 0.044, 10, 18, Math.PI * 1.25), hoodieMat, 0, 0.022, 0.02, Math.PI * 0.42, 0, -Math.PI * 0.125);
+  hoodRing.scale.set(1.12, 1.0, 0.92);
+  // Draped triangular rear hood fold lying smoothly over upper shoulder blades
+  const hoodFold = addMesh(hoodGroup, new THREE.SphereGeometry(0.128, 12, 10), hoodieMat, 0, -0.015, -0.078, 0.45, 0, 0);
+  hoodFold.scale.set(1.16, 0.46, 0.96);
+  const hoodTip = addMesh(hoodGroup, new THREE.SphereGeometry(0.088, 10, 8), hoodieMat, 0, -0.058, -0.105, 0.35, 0, 0);
+  hoodTip.scale.set(1.05, 0.42, 0.8);
 
   // --- NECK & HEAD ---
   const neckPivot = new THREE.Group();
   neckPivot.name = 'Neck';
-  neckPivot.position.set(0, 0.275, 0); // world y = 1.485
+  neckPivot.position.set(0, 0.275, 0);
   chestPivot.add(neckPivot);
 
   addMesh(neckPivot, new THREE.CylinderGeometry(0.058, 0.068, 0.105, 12), skinMat, 0, 0.04, 0);
 
   const headPivot = new THREE.Group();
   headPivot.name = 'Head';
-  headPivot.position.set(0, 0.088, 0.008); // world y = 1.573
+  headPivot.position.set(0, 0.088, 0.008);
   neckPivot.add(headPivot);
 
-  // Sculpted natural head ovoid (clean facial proportions, not a cube)
   const cranium = addMesh(headPivot, new THREE.SphereGeometry(0.116, 16, 14), skinMat, 0, 0.105, 0);
   cranium.scale.set(0.92, 1.07, 0.99);
   const jaw = addMesh(headPivot, new THREE.CylinderGeometry(0.095, 0.068, 0.09, 12), skinMat, 0, 0.045, 0.014);
   jaw.scale.set(0.95, 1.0, 0.95);
+  // Subtle light beard/stubble shading along jaw & chin
+  const stubble = addMesh(headPivot, new THREE.CylinderGeometry(0.094, 0.07, 0.058, 12), stubbleMat, 0, 0.036, 0.019, 0, 0, 0, false);
+  stubble.scale.set(0.95, 1.0, 0.95);
 
   // Ears
   addMesh(headPivot, new THREE.SphereGeometry(0.024, 8, 8), skinMat, -0.106, 0.1, -0.008).scale.set(0.55, 1.15, 0.8);
   addMesh(headPivot, new THREE.SphereGeometry(0.024, 8, 8), skinMat, 0.106, 0.1, -0.008).scale.set(0.55, 1.15, 0.8);
 
-  // Clean sculpted nose, brows, eyes & mouth on +Z front
+  // Facial features on +Z front
   addMesh(headPivot, new THREE.BoxGeometry(0.022, 0.042, 0.03), skinMat, 0, 0.092, 0.112, -0.18, 0, 0, false);
   for (const side of [-1, 1]) {
     addMesh(headPivot, new THREE.SphereGeometry(0.015, 8, 6), eyeWhiteMat, side * 0.036, 0.112, 0.104, 0, 0, 0, false).scale.set(1.25, 0.85, 0.5);
@@ -384,27 +367,23 @@ function buildCharacterRig() {
   }
   addMesh(headPivot, new THREE.BoxGeometry(0.042, 0.008, 0.012), lipMat, 0, 0.056, 0.104, 0, 0, 0, false);
 
-  // Short dark cropped hair (rounded crown cap + tapered back fade + subtle textured fringe)
-  const hairCrown = addMesh(headPivot, new THREE.SphereGeometry(0.119, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat, 0, 0.118, -0.008);
-  hairCrown.scale.set(0.95, 1.02, 1.01);
-  const hairBack = addMesh(headPivot, new THREE.SphereGeometry(0.108, 12, 10), hairMat, 0, 0.098, -0.028);
-  hairBack.scale.set(0.94, 0.92, 0.88);
-  const hairFringe = addMesh(headPivot, new THREE.BoxGeometry(0.145, 0.032, 0.065), hairMat, 0, 0.19, 0.068, 0.22, 0, 0);
-  hairFringe.scale.set(1, 1, 1);
-  // Subtle fade sideburns
-  addMesh(headPivot, new THREE.BoxGeometry(0.018, 0.055, 0.038), hairMat, -0.099, 0.116, 0.014, 0, 0, 0, false);
-  addMesh(headPivot, new THREE.BoxGeometry(0.018, 0.055, 0.038), hairMat, 0.099, 0.116, 0.014, 0, 0, 0, false);
+  // Short dark-brown cropped hair with high clean skin-fade sides & back (matches reference!)
+  const hairCrown = addMesh(headPivot, new THREE.SphereGeometry(0.118, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), hairMat, 0, 0.132, -0.004);
+  hairCrown.scale.set(0.92, 1.04, 1.02);
+  const hairTop = addMesh(headPivot, new THREE.BoxGeometry(0.128, 0.038, 0.16), hairMat, 0, 0.215, 0.016, 0.08, 0, 0);
+  hairTop.scale.set(1.0, 1.0, 1.0);
+  // Subtle clipped back/side high-fade transition band
+  const hairFade = addMesh(headPivot, new THREE.SphereGeometry(0.109, 14, 10), fadeMat, 0, 0.118, -0.022);
+  hairFade.scale.set(0.93, 0.78, 0.92);
 
-  // --- ARMS (Shoulders → Upper Arms → Elbows → Forearms → Hands) ---
+  // --- ARMS (Shoulders -> Upper Arms -> Elbows -> Forearms -> Hands) ---
   const makeArm = (side) => {
     const shoulder = new THREE.Group();
     shoulder.name = side < 0 ? 'LeftShoulder' : 'RightShoulder';
-    shoulder.position.set(side * 0.232, 0.198, 0); // anchored cleanly into chest yoke
+    shoulder.position.set(side * 0.232, 0.198, 0);
     chestPivot.add(shoulder);
 
-    // Spherical shoulder cap so jacket never separates at full swing
     addMesh(shoulder, new THREE.SphereGeometry(0.072, 12, 10), jacketMat, 0, 0, 0);
-    // Upper arm bomber sleeve
     addMesh(shoulder, new THREE.CylinderGeometry(0.064, 0.054, 0.265, 12), jacketMat, 0, -0.132, 0);
 
     const elbow = new THREE.Group();
@@ -412,14 +391,10 @@ function buildCharacterRig() {
     elbow.position.set(0, -0.265, 0);
     shoulder.add(elbow);
 
-    // Spherical elbow joint cap (zero bending gap!)
     addMesh(elbow, new THREE.SphereGeometry(0.053, 10, 8), jacketMat, 0, 0, 0);
-    // Forearm sleeve tapering to ribbed cuff + tiny gold trim stripe
     addMesh(elbow, new THREE.CylinderGeometry(0.052, 0.044, 0.195, 12), jacketMat, 0, -0.098, 0);
     addMesh(elbow, new THREE.CylinderGeometry(0.043, 0.04, 0.045, 12), jacketTrimMat, 0, -0.21, 0);
-    addMesh(elbow, new THREE.CylinderGeometry(0.044, 0.044, 0.01, 12), goldZipMat, 0, -0.192, 0, 0, 0, 0, false);
 
-    // Wrist & hand pivot
     const wrist = new THREE.Group();
     wrist.name = side < 0 ? 'LeftHand' : 'RightHand';
     wrist.position.set(0, -0.235, 0);
@@ -427,7 +402,6 @@ function buildCharacterRig() {
 
     addMesh(wrist, new THREE.SphereGeometry(0.032, 8, 8), skinMat, 0, -0.008, 0);
     addMesh(wrist, new THREE.BoxGeometry(0.068, 0.088, 0.042), skinMat, 0, -0.054, 0.004);
-    // Relaxed curled finger front & thumb
     addMesh(wrist, new THREE.BoxGeometry(0.062, 0.042, 0.036), skinMat, 0, -0.098, 0.015, 0.25, 0, 0, false);
     addMesh(wrist, new THREE.BoxGeometry(0.022, 0.044, 0.024), skinMat, side * -0.036, -0.056, 0.024, 0.22, 0, side * -0.2, false);
 
@@ -437,57 +411,42 @@ function buildCharacterRig() {
   const leftArm = makeArm(-1);
   const rightArm = makeArm(1);
 
-  // --- LEGS (Hips → Thighs w/ Cargo Pockets → Knees → Calves → Ankles → Sneakers) ---
+  // --- LEGS (Hips -> Indigo Denim Thighs -> Knees -> Calves -> Black Lace-Up Combat Boots) ---
   const makeLeg = (side) => {
     const hip = new THREE.Group();
     hip.name = side < 0 ? 'LeftHip' : 'RightHip';
-    hip.position.set(side * 0.106, HIP_OFFSET_Y, 0); // world y = 0.885
+    hip.position.set(side * 0.104, HIP_OFFSET_Y, 0);
     pelvisPivot.add(hip);
 
-    // Rounded hip joint cap (zero gap with pelvis at high knee drive!)
-    addMesh(hip, new THREE.SphereGeometry(0.084, 12, 10), cargoMat, 0, 0, 0);
-    // Tapered charcoal cargo thigh
-    addMesh(hip, new THREE.CylinderGeometry(0.082, 0.068, THIGH_LEN, 12), cargoMat, 0, -THIGH_LEN / 2, 0);
-    // Sculpted outer cargo pocket + flap seam
-    addMesh(hip, new THREE.BoxGeometry(0.036, 0.15, 0.11), cargoMat, side * 0.072, -0.195, 0.005);
-    addMesh(hip, new THREE.BoxGeometry(0.04, 0.034, 0.114), cargoSeamMat, side * 0.073, -0.128, 0.005, 0, 0, 0, false);
+    addMesh(hip, new THREE.SphereGeometry(0.082, 12, 10), cargoMat, 0, 0, 0);
+    addMesh(hip, new THREE.CylinderGeometry(0.078, 0.064, THIGH_LEN, 12), cargoMat, 0, -THIGH_LEN / 2, 0);
 
     const knee = new THREE.Group();
     knee.name = side < 0 ? 'LeftKnee' : 'RightKnee';
-    knee.position.set(0, -THIGH_LEN, 0); // world y = 0.485
+    knee.position.set(0, -THIGH_LEN, 0);
     hip.add(knee);
 
-    // Spherical knee cap (clean bend with zero detachment)
-    addMesh(knee, new THREE.SphereGeometry(0.067, 10, 8), cargoMat, 0, 0, 0);
-    // Subtle cargo knee seam accent
-    addMesh(knee, new THREE.CylinderGeometry(0.069, 0.067, 0.025, 10), cargoSeamMat, 0, 0.0, 0.004, 0, 0, 0, false);
-    // Tapered calf down to ankle cuff
-    addMesh(knee, new THREE.CylinderGeometry(0.065, 0.052, CALF_LEN, 12), cargoMat, 0, -CALF_LEN / 2, 0);
-    addMesh(knee, new THREE.CylinderGeometry(0.057, 0.054, 0.042, 12), cargoSeamMat, 0, -CALF_LEN + 0.028, 0, 0, 0, 0, false);
+    addMesh(knee, new THREE.SphereGeometry(0.063, 10, 8), cargoMat, 0, 0, 0);
+    addMesh(knee, new THREE.CylinderGeometry(0.062, 0.051, CALF_LEN, 12), cargoMat, 0, -CALF_LEN / 2, 0);
+    addMesh(knee, new THREE.CylinderGeometry(0.056, 0.053, 0.032, 12), cargoSeamMat, 0, -CALF_LEN + 0.045, 0, 0, 0, 0, false);
 
     const ankle = new THREE.Group();
     ankle.name = side < 0 ? 'LeftAnkle' : 'RightAnkle';
-    ankle.position.set(0, -CALF_LEN, 0); // world y = 0.095
+    ankle.position.set(0, -CALF_LEN, 0);
     knee.add(ankle);
 
-    // Ankle collar joint cap
-    addMesh(ankle, new THREE.SphereGeometry(0.048, 8, 8), sneakerBlackMat, 0, -0.008, 0, 0, 0, 0, false);
-
-    // Black-and-white sneaker with subtle yellow heel accent (sole bottom exactly at y = -0.095)
-    // Outsole (black rubber grip bottom)
-    addMesh(ankle, new THREE.BoxGeometry(0.11, 0.018, 0.255), sneakerBlackMat, 0, -ANKLE_HEIGHT + 0.009, 0.045);
-    // Crisp white sculpted midsole
-    addMesh(ankle, new THREE.BoxGeometry(0.106, 0.026, 0.252), sneakerWhiteMat, 0, -ANKLE_HEIGHT + 0.031, 0.045);
-    // Black leather upper
-    addMesh(ankle, new THREE.BoxGeometry(0.096, 0.048, 0.205), sneakerBlackMat, 0, -ANKLE_HEIGHT + 0.064, 0.03);
-    // White rounded toe cap & crisp white side stripe
-    addMesh(ankle, new THREE.SphereGeometry(0.05, 10, 8), sneakerWhiteMat, 0, -ANKLE_HEIGHT + 0.048, 0.145).scale.set(0.95, 0.56, 0.78);
-    addMesh(ankle, new THREE.BoxGeometry(0.1, 0.016, 0.09), sneakerWhiteMat, 0, -ANKLE_HEIGHT + 0.056, 0.035, 0.18, 0, 0, false);
-    // White tongue/lace vamp
-    addMesh(ankle, new THREE.BoxGeometry(0.052, 0.024, 0.088), sneakerWhiteMat, 0, -ANKLE_HEIGHT + 0.086, 0.052, 0.36, 0, 0, false);
-    // Subtle yellow/gold heel counter accent (clearly readable from chase camera!)
-    addMesh(ankle, new THREE.BoxGeometry(0.088, 0.03, 0.024), sneakerHeelMat, 0, -ANKLE_HEIGHT + 0.062, -0.072, 0, 0, 0, false);
-    addMesh(ankle, new THREE.BoxGeometry(0.094, 0.012, 0.028), sneakerHeelMat, 0, -ANKLE_HEIGHT + 0.04, -0.076, 0, 0, 0, false);
+    // Tall lace-up black combat boot shaft wrapping ankle cleanly
+    addMesh(ankle, new THREE.CylinderGeometry(0.054, 0.052, 0.11, 12), bootLeatherMat, 0, 0.012, -0.004);
+    addMesh(ankle, new THREE.SphereGeometry(0.05, 8, 8), bootLeatherMat, 0, -0.008, 0, 0, 0, 0, false);
+    // Chunky treaded black rubber outsole (sole bottom EXACTLY at y = -ANKLE_HEIGHT)
+    addMesh(ankle, new THREE.BoxGeometry(0.114, 0.028, 0.268), bootSoleMat, 0, -ANKLE_HEIGHT + 0.014, 0.045);
+    // Heel lug notch
+    addMesh(ankle, new THREE.BoxGeometry(0.112, 0.02, 0.095), bootLeatherMat, 0, -ANKLE_HEIGHT + 0.036, -0.048);
+    // Boot leather upper & rounded toe box
+    addMesh(ankle, new THREE.BoxGeometry(0.1, 0.056, 0.215), bootLeatherMat, 0, -ANKLE_HEIGHT + 0.056, 0.032);
+    addMesh(ankle, new THREE.SphereGeometry(0.052, 10, 8), bootLeatherMat, 0, -ANKLE_HEIGHT + 0.046, 0.145).scale.set(0.96, 0.62, 0.8);
+    // Subtle metallic lace eyelets up front vamp
+    addMesh(ankle, new THREE.BoxGeometry(0.048, 0.072, 0.018), eyeletMat, 0, -ANKLE_HEIGHT + 0.092, 0.048, 0.15, 0, 0, false);
 
     return { hip, knee, ankle };
   };
