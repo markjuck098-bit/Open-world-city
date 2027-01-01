@@ -7,9 +7,12 @@ import { createUI } from './ui.js';
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
 const MAX_SUBSTEPS = 4;
-const SHADOW_RANGE = 42;
+const SHADOW_RANGE = 48;
 const SHADOW_MAP_SIZE = 1024;
-const SUN_DIR = new THREE.Vector3(0.56, 0.72, 0.41).normalize();
+// Warm golden late-afternoon sun sweeping diagonally over the right shoulder
+const SUN_DIR = new THREE.Vector3(0.7, 0.48, 0.53).normalize();
+// Shared exact hex color across scene background, distance fog, and sky dome horizon
+const HORIZON_HAZE_COLOR = 0xdcebf7;
 
 const canvasContainer = document.getElementById('canvas-container');
 const hudRoot = document.getElementById('hud');
@@ -44,29 +47,30 @@ async function bootstrap() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasContainer.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc5e4f8);
-  scene.fog = new THREE.Fog(0xd8eefc, 92, 290);
+  scene.background = new THREE.Color(HORIZON_HAZE_COLOR);
+  // Soft horizon haze finishes well inside the 960m ground apron so zero dome/world edge is visible
+  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, 72, 268);
 
   const isPortraitInitial = window.innerWidth < window.innerHeight;
   const camera = new THREE.PerspectiveCamera(
     isPortraitInitial ? 68 : 58,
     window.innerWidth / Math.max(1, window.innerHeight),
     0.2,
-    520
+    1100
   );
 
-  // Sunlit coastal daylight lighting rig
-  const hemiLight = new THREE.HemisphereLight(0xdaf0ff, 0x9b9282, 1.15);
+  // Warm golden-hour / bright coastal daylight lighting rig
+  const hemiLight = new THREE.HemisphereLight(0xaad8ff, 0xbc9670, 1.08);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff5de, 1.9);
-  sunLight.position.copy(SUN_DIR).multiplyScalar(85);
+  const sunLight = new THREE.DirectionalLight(0xffe1ac, 2.35);
+  sunLight.position.copy(SUN_DIR).multiplyScalar(92);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   sunLight.shadow.camera.left = -SHADOW_RANGE;
@@ -74,19 +78,19 @@ async function bootstrap() {
   sunLight.shadow.camera.top = SHADOW_RANGE;
   sunLight.shadow.camera.bottom = -SHADOW_RANGE;
   sunLight.shadow.camera.near = 15;
-  sunLight.shadow.camera.far = 210;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.035;
+  sunLight.shadow.camera.far = 230;
+  sunLight.shadow.bias = -0.00045;
+  sunLight.shadow.normalBias = 0.04;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Subtle fill bounce opposite the sun so shaded facades remain colorful and legible
-  const fillLight = new THREE.DirectionalLight(0xc2e2fa, 0.52);
-  fillLight.position.set(-SUN_DIR.x * 50, 28, -SUN_DIR.z * 50);
+  // Cool sky-blue bounce opposite the sun for crisp warm/cool architectural contrast
+  const fillLight = new THREE.DirectionalLight(0xafd5f7, 0.48);
+  fillLight.position.set(-SUN_DIR.x * 55, 28, -SUN_DIR.z * 55);
   scene.add(fillLight);
 
   // Build modular world, player, and touch HUD
-  const city = createCity(scene, world, RAPIER, SUN_DIR);
+  const city = createCity(scene, world, RAPIER, SUN_DIR, HORIZON_HAZE_COLOR);
   const player = createPlayer(scene, world, RAPIER, camera, city.spawnPosition);
   const ui = createUI(hudRoot, canvasContainer, {
     onRespawn: () => {
@@ -106,9 +110,9 @@ async function bootstrap() {
     const snapZ = Math.floor(pz / texelWorldSize) * texelWorldSize;
     sunLight.target.position.set(snapX, 0, snapZ);
     sunLight.position.set(
-      snapX + SUN_DIR.x * 85,
-      SUN_DIR.y * 85,
-      snapZ + SUN_DIR.z * 85
+      snapX + SUN_DIR.x * 92,
+      SUN_DIR.y * 92,
+      snapZ + SUN_DIR.z * 92
     );
   };
 
@@ -182,6 +186,7 @@ async function bootstrap() {
   // Render first frame & smoothly reveal viewport
   const startTel = player.getTelemetry();
   updateSunShadowFollow(startTel.x, startTel.z);
+  city.update(camera);
   renderer.render(scene, camera);
   requestAnimationFrame(() => {
     loadingOverlay.classList.add('is-hidden');
@@ -222,6 +227,7 @@ async function bootstrap() {
 
     const tel = player.getTelemetry();
     updateSunShadowFollow(tel.x, tel.z);
+    city.update(camera);
 
     renderer.render(scene, camera);
 
