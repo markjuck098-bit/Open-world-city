@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#5fa8dc" />
+    <meta
+      name="description"
+      content="Sunny Bay City — a mobile-first 3D open-world GTA-style sandbox built with Three.js and Rapier3D physics."
+    />
+    <title>Sunny Bay City — 3D Open-World Sandbox</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232176ae'/%3E%3Crect x='10' y='28' width='12' height='26' rx='2' fill='%23ffd166'/%3E%3Crect x='25' y='14' width='15' height='40' rx='2' fill='%23f77f56'/%3E%3Crect x='43' y='22' width='11' height='32' rx='2' fill='%235eead4'/%3E%3Crect x='6' y='52' width='52' height='6' rx='2' fill='%231b263b'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main id="app" class="app-root">
+      <h1 class="sr-only">Sunny Bay City — 3D Open-World Sandbox</h1>
+      <div id="canvas-container" class="canvas-container" aria-label="3D Open-World City Viewport"></div>
+      <div id="hud" class="hud-layer"></div>
+
+      <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-card">
+          <div class="loading-emblem" aria-hidden="true">
+            <span class="bar b1"></span>
+            <span class="bar b2"></span>
+            <span class="bar b3"></span>
+            <span class="bar b4"></span>
+          </div>
+          <p class="loading-title">Sunny Bay City</p>
+          <p id="loading-status" class="loading-status">Initializing physics engine…</p>
+          <div class="loading-track" aria-hidden="true">
+            <div class="loading-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="error-overlay" class="error-overlay hidden" role="alert">
+        <div class="error-card">
+          <p class="error-title">Unable to start 3D City</p>
+          <p id="error-message" class="error-message"></p>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
