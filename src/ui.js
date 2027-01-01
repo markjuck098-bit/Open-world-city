@@ -1,6 +1,6 @@
 const DEADZONE = 0.08;
-const TOUCH_LOOK_SENSITIVITY = 0.0056;
-const MOUSE_LOOK_SENSITIVITY = 0.0042;
+const TOUCH_LOOK_SENSITIVITY = 0.0054;
+const MOUSE_LOOK_SENSITIVITY = 0.004;
 
 function haptic(ms) {
   try {
@@ -47,6 +47,24 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
           </svg>
         </button>
       </div>
+    </div>
+
+    <div class="rotate-prompt" id="rotate-prompt" role="status" aria-live="polite">
+      <svg class="rotate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="6" y="3" width="12" height="18" rx="2" />
+        <path d="M12 18h.01" />
+      </svg>
+      <span>Rotate phone for best 16:9 experience</span>
+      <button
+        type="button"
+        id="btn-dismiss-rotate"
+        class="rotate-dismiss-btn"
+        aria-label="Dismiss rotate prompt"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
     </div>
 
     <div class="joystick-zone" id="joystick-zone" aria-label="Movement thumbstick">
@@ -98,6 +116,8 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   const btnSprint = hudRoot.querySelector('#btn-sprint');
   const btnJump = hudRoot.querySelector('#btn-jump');
   const btnRespawn = hudRoot.querySelector('#btn-respawn');
+  const rotatePrompt = hudRoot.querySelector('#rotate-prompt');
+  const btnDismissRotate = hudRoot.querySelector('#btn-dismiss-rotate');
   const fpsEl = hudRoot.querySelector('#hud-fps');
   const speedEl = hudRoot.querySelector('#hud-speed');
   const headingEl = hudRoot.querySelector('#hud-heading');
@@ -123,6 +143,14 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   // Desktop keyboard fallback
   const keys = new Set();
   const keyMoveState = { x: 0, y: 0 };
+
+  const syncJoystickBounds = () => {
+    const rect = joyZone.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    joyCenterX = rect.left + rect.width / 2;
+    joyCenterY = rect.top + rect.height / 2;
+    joyMaxRadius = Math.max(28, rect.width * 0.36);
+  };
 
   const setSprintVisual = () => {
     const active = sprintToggled || keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -167,11 +195,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     e.preventDefault();
     e.stopPropagation();
 
-    const rect = joyZone.getBoundingClientRect();
-    joyCenterX = rect.left + rect.width / 2;
-    joyCenterY = rect.top + rect.height / 2;
-    joyMaxRadius = Math.max(28, rect.width * 0.36);
-
+    syncJoystickBounds();
     joyPointerId = e.pointerId;
     joyZone.classList.add('is-active');
     try {
@@ -213,9 +237,14 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   };
 
   const onLookDownCanvas = (e) => {
-    // Allow mouse drag on the entire viewport for desktop testing
     if (e.pointerType === 'mouse' && e.button === 0) {
       beginLook(e, canvasContainer);
+    } else if (e.pointerType === 'touch') {
+      // Also allow dragging directly across the right side of the letterboxed canvas
+      const rect = canvasContainer.getBoundingClientRect();
+      if (e.clientX >= rect.left + rect.width * 0.44) {
+        beginLook(e, canvasContainer);
+      }
     }
   };
 
@@ -249,7 +278,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     btnJump.classList.remove('is-pressed');
   };
 
-  // Sprint toggle button (recommended mobile UX: tap to toggle ON/OFF)
+  // Sprint toggle button (tap to toggle ON/OFF)
   const onSprintDown = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -273,6 +302,13 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     if (callbacks.onRespawn) callbacks.onRespawn();
   };
 
+  // Dismissible portrait rotation hint
+  const onDismissRotate = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    rotatePrompt.classList.add('is-dismissed');
+  };
+
   // Keyboard fallback
   const updateKeyMove = () => {
     let x = 0;
@@ -291,7 +327,13 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   };
 
   const onKeyDown = (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    if (
+      e.code === 'Space' ||
+      e.code === 'ArrowUp' ||
+      e.code === 'ArrowDown' ||
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight'
+    ) {
       e.preventDefault();
     }
     if (e.code === 'Space' && !e.repeat) {
@@ -329,13 +371,29 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     setSprintVisual();
   };
 
+  // Re-sync joystick coordinates cleanly and clear stale drag deltas after resize/rotation
+  const onLayoutChange = () => {
+    syncJoystickBounds();
+    lookPointerId = null;
+    lookDeltaX = 0;
+    lookDeltaY = 0;
+    if (joyPointerId !== null) {
+      resetJoystick();
+    }
+  };
+
   const onVisibilityChange = () => {
     if (document.hidden) resetAllInputs();
   };
 
-  // Prevent context menu on long touch holds
-  const onContextMenu = (e) => {
+  // Prevent accidental pinch-zoom, double-tap zoom, scroll, and long-press menus during play
+  const onPreventDefault = (e) => {
     e.preventDefault();
+  };
+  const onTouchMoveGuard = (e) => {
+    if (e.touches && e.touches.length > 1) {
+      e.preventDefault();
+    }
   };
 
   // Attach listeners
@@ -368,15 +426,23 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   btnSprint.addEventListener('pointerleave', onSprintUp);
 
   btnRespawn.addEventListener('pointerdown', onRespawnClick);
+  btnDismissRotate.addEventListener('click', onDismissRotate);
+  btnDismissRotate.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.addEventListener('keydown', onKeyDown, { passive: false });
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', resetAllInputs);
+  window.addEventListener('resize', onLayoutChange);
+  window.addEventListener('orientationchange', onLayoutChange);
   document.addEventListener('visibilitychange', onVisibilityChange);
-  hudRoot.addEventListener('contextmenu', onContextMenu);
-  canvasContainer.addEventListener('contextmenu', onContextMenu);
+  document.addEventListener('gesturestart', onPreventDefault, { passive: false });
+  document.addEventListener('gesturechange', onPreventDefault, { passive: false });
+  document.addEventListener('touchmove', onTouchMoveGuard, { passive: false });
+  hudRoot.addEventListener('contextmenu', onPreventDefault);
+  canvasContainer.addEventListener('contextmenu', onPreventDefault);
 
-  // Cached DOM strings to avoid redundant writes every frame
+  syncJoystickBounds();
+
   let lastFpsStr = '';
   let lastSpeedStr = '';
   let lastHeadingStr = '';
@@ -451,13 +517,19 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     btnSprint.removeEventListener('pointerleave', onSprintUp);
 
     btnRespawn.removeEventListener('pointerdown', onRespawnClick);
+    btnDismissRotate.removeEventListener('click', onDismissRotate);
 
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', resetAllInputs);
+    window.removeEventListener('resize', onLayoutChange);
+    window.removeEventListener('orientationchange', onLayoutChange);
     document.removeEventListener('visibilitychange', onVisibilityChange);
-    hudRoot.removeEventListener('contextmenu', onContextMenu);
-    canvasContainer.removeEventListener('contextmenu', onContextMenu);
+    document.removeEventListener('gesturestart', onPreventDefault);
+    document.removeEventListener('gesturechange', onPreventDefault);
+    document.removeEventListener('touchmove', onTouchMoveGuard);
+    hudRoot.removeEventListener('contextmenu', onPreventDefault);
+    canvasContainer.removeEventListener('contextmenu', onPreventDefault);
   };
 
   return {

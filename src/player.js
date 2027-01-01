@@ -13,10 +13,12 @@ const TURN_SPEED = 13.0;
 const COYOTE_TIME = 0.12;
 const JUMP_BUFFER_TIME = 0.13;
 
-const PITCH_MIN = 0.12;
-const PITCH_MAX = 1.05;
-const BASE_FOV_LANDSCAPE = 58;
-const BASE_FOV_PORTRAIT = 68;
+const PITCH_MIN = 0.1;
+const PITCH_MAX = 1.02;
+const DEFAULT_CAM_PITCH = 0.22;
+const BASE_FOV_WIDESCREEN = 60;
+const WIDESCREEN_DIST = 6.8;
+const WIDESCREEN_TARGET_HEIGHT = 1.82;
 
 // Anatomical segment lengths (meters) for exact foot-to-ground contact math
 const THIGH_LEN = 0.4;
@@ -589,7 +591,7 @@ export function createPlayer(scene, world, RAPIER, camera, spawnPosition) {
   // Camera & physics state
   let facingYaw = Math.PI; // facing -Z down the central boulevard
   let camYaw = 0;
-  let camPitch = 0.28;
+  let camPitch = DEFAULT_CAM_PITCH;
   let currentFov = camera.fov;
 
   let isGrounded = false;
@@ -635,14 +637,11 @@ export function createPlayer(scene, world, RAPIER, camera, spawnPosition) {
   const rayDir = { x: 0, y: -1, z: 0 };
   const camRayDir = { x: 0, y: 0, z: 1 };
 
-  const computeBaseCameraParams = () => {
-    const isPortrait = camera.aspect < 1.0;
-    return {
-      fov: isPortrait ? BASE_FOV_PORTRAIT : BASE_FOV_LANDSCAPE,
-      distance: isPortrait ? 7.8 : 6.6,
-      targetHeight: isPortrait ? 1.55 : 1.48,
-    };
-  };
+  const computeBaseCameraParams = () => ({
+    fov: BASE_FOV_WIDESCREEN,
+    distance: WIDESCREEN_DIST,
+    targetHeight: WIDESCREEN_TARGET_HEIGHT,
+  });
 
   const snapCameraBehind = () => {
     const { fov, distance, targetHeight } = computeBaseCameraParams();
@@ -669,7 +668,7 @@ export function createPlayer(scene, world, RAPIER, camera, spawnPosition) {
     rigidBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
     facingYaw = Math.PI;
     camYaw = 0;
-    camPitch = 0.28;
+    camPitch = DEFAULT_CAM_PITCH;
     coyoteTimer = 0;
     jumpBufferTimer = 0;
     takeoffTimer = 0;

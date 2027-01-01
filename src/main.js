@@ -105,13 +105,22 @@ async function bootstrap() {
     stencil: false,
   });
   renderer.setPixelRatio(getMobileSafeDpr());
-  renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasContainer.appendChild(renderer.domElement);
+
+  const getContainerSize = () => {
+    const rect = canvasContainer.getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width || window.innerWidth));
+    const height = Math.max(1, Math.round(rect.height || window.innerHeight));
+    return { width, height };
+  };
+
+  const initialSize = getContainerSize();
+  renderer.setSize(initialSize.width, initialSize.height, false);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON_HAZE_COLOR);
@@ -123,10 +132,10 @@ async function bootstrap() {
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.56;
 
-  const isPortraitInitial = window.innerWidth < window.innerHeight;
+  // Strictly widescreen 16:9 third-person perspective camera
   const camera = new THREE.PerspectiveCamera(
-    isPortraitInitial ? 68 : 58,
-    window.innerWidth / Math.max(1, window.innerHeight),
+    60,
+    initialSize.width / initialSize.height,
     0.2,
     1100
   );
@@ -182,19 +191,28 @@ async function bootstrap() {
     );
   };
 
-  // Resize & orientation handling
+  // Resize & orientation handling (reads actual canvasContainer box for crisp 16:9 fit)
+  let resizeTimer = 0;
   const handleResize = () => {
-    const width = window.innerWidth;
-    const height = Math.max(1, window.innerHeight);
+    const { width, height } = getContainerSize();
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(getMobileSafeDpr());
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
   };
+  const onOrientationChange = () => {
+    clearTimeout(resizeTimer);
+    handleResize();
+    resizeTimer = window.setTimeout(handleResize, 160);
+  };
+  const resizeObserver =
+    typeof ResizeObserver === 'function' ? new ResizeObserver(handleResize) : null;
+  if (resizeObserver) resizeObserver.observe(canvasContainer);
   window.addEventListener('resize', handleResize);
-  window.addEventListener('orientationchange', () => {
-    setTimeout(handleResize, 120);
-  });
+  window.addEventListener('orientationchange', onOrientationChange);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleResize);
+  }
 
   // Graceful WebGL context recovery
   let contextLost = false;
@@ -322,7 +340,13 @@ async function bootstrap() {
     'beforeunload',
     () => {
       cancelAnimationFrame(rafId);
+      clearTimeout(resizeTimer);
+      if (resizeObserver) resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', onOrientationChange);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', handleResize);
+      }
       document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
