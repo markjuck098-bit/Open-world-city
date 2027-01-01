@@ -14,6 +14,67 @@ const SUN_DIR = new THREE.Vector3(0.7, 0.48, 0.53).normalize();
 // Shared exact hex color across scene background, distance fog, and sky dome horizon
 const HORIZON_HAZE_COLOR = 0xdcebf7;
 
+function createProceduralEnvironment(renderer, sunDir, horizonHex) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+
+  const envScene = new THREE.Scene();
+  const sphereGeo = new THREE.SphereGeometry(40, 24, 16);
+  const sphereMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color(0x1f76d6) },
+      uMidColor: { value: new THREE.Color(0x63b5f2) },
+      uHorizonColor: { value: new THREE.Color(horizonHex) },
+      uGroundColor: { value: new THREE.Color(0x8e8070) },
+      uSunColor: { value: new THREE.Color(0xffe7b8) },
+      uSunDir: { value: sunDir.clone().normalize() },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uGroundColor;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 col;
+        if (d.y >= 0.0) {
+          col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.22, d.y));
+          col = mix(col, uTopColor, smoothstep(0.2, 0.85, d.y));
+        } else {
+          col = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.35, d.y));
+        }
+        float sunDot = max(dot(d, uSunDir), 0.0);
+        col += uSunColor * (pow(sunDot, 12.0) * 0.35 + smoothstep(0.985, 0.999, sunDot) * 2.2);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  envScene.add(new THREE.Mesh(sphereGeo, sphereMat));
+
+  const envRT = pmrem.fromScene(envScene, 0.03);
+  sphereGeo.dispose();
+  sphereMat.dispose();
+  pmrem.dispose();
+  return envRT;
+}
+
+function getMobileSafeDpr() {
+  const raw = window.devicePixelRatio || 1;
+  const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  return Math.min(raw, isTouch ? 1.75 : 2);
+}
+
 const canvasContainer = document.getElementById('canvas-container');
 const hudRoot = document.getElementById('hud');
 const loadingOverlay = document.getElementById('loading-overlay');
@@ -43,11 +104,11 @@ async function bootstrap() {
     powerPreference: 'high-performance',
     stencil: false,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(getMobileSafeDpr());
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasContainer.appendChild(renderer.domElement);
@@ -55,7 +116,12 @@ async function bootstrap() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON_HAZE_COLOR);
   // Soft horizon haze finishes well inside the 960m ground apron so zero dome/world edge is visible
-  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, 72, 268);
+  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, 74, 272);
+
+  // Lightweight procedural coastal sky environment map for realistic glass/metal reflections
+  const envRT = createProceduralEnvironment(renderer, SUN_DIR, HORIZON_HAZE_COLOR);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.56;
 
   const isPortraitInitial = window.innerWidth < window.innerHeight;
   const camera = new THREE.PerspectiveCamera(
@@ -65,11 +131,11 @@ async function bootstrap() {
     1100
   );
 
-  // Warm golden-hour / bright coastal daylight lighting rig
-  const hemiLight = new THREE.HemisphereLight(0xaad8ff, 0xbc9670, 1.08);
+  // Warm golden-hour / bright coastal daylight lighting rig (balanced with PMREM environment)
+  const hemiLight = new THREE.HemisphereLight(0xaad8ff, 0xaa8663, 0.92);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffe1ac, 2.35);
+  const sunLight = new THREE.DirectionalLight(0xffdfa8, 2.42);
   sunLight.position.copy(SUN_DIR).multiplyScalar(92);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
@@ -84,8 +150,8 @@ async function bootstrap() {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Cool sky-blue bounce opposite the sun for crisp warm/cool architectural contrast
-  const fillLight = new THREE.DirectionalLight(0xafd5f7, 0.48);
+  // Subtle cool sky bounce opposite the sun so shadowed facades remain crisp and colorful
+  const fillLight = new THREE.DirectionalLight(0xafd5f7, 0.34);
   fillLight.position.set(-SUN_DIR.x * 55, 28, -SUN_DIR.z * 55);
   scene.add(fillLight);
 
@@ -122,7 +188,7 @@ async function bootstrap() {
     const height = Math.max(1, window.innerHeight);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(getMobileSafeDpr());
     renderer.setSize(width, height);
   };
   window.addEventListener('resize', handleResize);
@@ -146,6 +212,7 @@ async function bootstrap() {
   // Timing & loop state (uses performance.now() instead of deprecated THREE.Clock)
   let accumulator = 0;
   let lastTime = performance.now();
+  let elapsedSec = 0;
   let fpsTimer = 0;
   let fpsFrames = 0;
   let smoothedFps = 60;
@@ -186,7 +253,7 @@ async function bootstrap() {
   // Render first frame & smoothly reveal viewport
   const startTel = player.getTelemetry();
   updateSunShadowFollow(startTel.x, startTel.z);
-  city.update(camera);
+  city.update(camera, 0);
   renderer.render(scene, camera);
   requestAnimationFrame(() => {
     loadingOverlay.classList.add('is-hidden');
@@ -199,6 +266,7 @@ async function bootstrap() {
     const rawDt = (now - lastTime) / 1000;
     lastTime = now;
     const dt = Math.min(Math.max(rawDt, 0), MAX_FRAME_DT);
+    elapsedSec += dt;
 
     // Fixed-timestep physics accumulator
     accumulator += dt;
@@ -227,7 +295,7 @@ async function bootstrap() {
 
     const tel = player.getTelemetry();
     updateSunShadowFollow(tel.x, tel.z);
-    city.update(camera);
+    city.update(camera, elapsedSec);
 
     renderer.render(scene, camera);
 
@@ -261,6 +329,7 @@ async function bootstrap() {
       ui.dispose();
       player.dispose();
       city.dispose();
+      envRT.dispose();
       world.free();
       renderer.dispose();
     },
