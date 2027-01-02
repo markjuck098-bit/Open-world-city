@@ -74,6 +74,7 @@ function createAsphaltMaps(repeatCount) {
   const size = 512;
   const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
   const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
   const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
 
   // Dark gritty dusk asphalt base (matches coastal sunset reference)
@@ -81,6 +82,9 @@ function createAsphaltMaps(repeatCount) {
   cCtx.fillRect(0, 0, size, size);
   rCtx.fillStyle = 'rgb(214, 214, 214)';
   rCtx.fillRect(0, 0, size, size);
+  // Dry mineral grit is non-metallic (~0.03); wet/oil streaks rise to ~0.34
+  mCtx.fillStyle = 'rgb(8, 8, 8)';
+  mCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128, 128, 128)';
   bCtx.fillRect(0, 0, size, size);
 
@@ -107,6 +111,14 @@ function createAsphaltMaps(repeatCount) {
         rGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         rCtx.fillStyle = rGrad;
         rCtx.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+
+        if (isDamp) {
+          const mGrad = mCtx.createRadialGradient(x + ox, y + oy, 4, x + ox, y + oy, rad);
+          mGrad.addColorStop(0, 'rgba(92, 92, 92, 0.65)');
+          mGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          mCtx.fillStyle = mGrad;
+          mCtx.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+        }
       }
     }
   }
@@ -128,31 +140,44 @@ function createAsphaltMaps(repeatCount) {
     gR.addColorStop(1, 'rgba(0,0,0,0)');
     rCtx.fillStyle = gR;
     rCtx.fillRect(bandX - bandW, 0, bandW * 2, size);
+
+    const gM = mCtx.createLinearGradient(bandX - bandW, 0, bandX + bandW, 0);
+    gM.addColorStop(0, 'rgba(0,0,0,0)');
+    gM.addColorStop(0.5, 'rgba(76, 76, 76, 0.55)');
+    gM.addColorStop(1, 'rgba(0,0,0,0)');
+    mCtx.fillStyle = gM;
+    mCtx.fillRect(bandX - bandW, 0, bandW * 2, size);
   }
 
   // Subtle asphalt tar cracks
   cCtx.strokeStyle = 'rgba(18, 21, 26, 0.34)';
   rCtx.strokeStyle = 'rgba(72, 72, 72, 0.62)';
+  mCtx.strokeStyle = 'rgba(62, 62, 62, 0.55)';
   bCtx.strokeStyle = 'rgba(76, 76, 76, 0.5)';
   for (let s = 0; s < 6; s++) {
     let x = rand() * size;
     cCtx.lineWidth = 1.6;
     rCtx.lineWidth = 2.4;
+    mCtx.lineWidth = 2.0;
     bCtx.lineWidth = 1.6;
     cCtx.beginPath();
     rCtx.beginPath();
+    mCtx.beginPath();
     bCtx.beginPath();
     cCtx.moveTo(x, 0);
     rCtx.moveTo(x, 0);
+    mCtx.moveTo(x, 0);
     bCtx.moveTo(x, 0);
     for (let y = 32; y <= size; y += 32) {
       x += (rand() - 0.5) * 14;
       cCtx.lineTo(x, y);
       rCtx.lineTo(x, y);
+      mCtx.lineTo(x, y);
       bCtx.lineTo(x, y);
     }
     cCtx.stroke();
     rCtx.stroke();
+    mCtx.stroke();
     bCtx.stroke();
   }
 
@@ -187,6 +212,7 @@ function createAsphaltMaps(repeatCount) {
   return {
     map: configureTex(cCan, true, repeatCount),
     roughnessMap: configureTex(rCan, false, repeatCount),
+    metalnessMap: configureTex(mCan, false, repeatCount),
     bumpMap: configureTex(bCan, false, repeatCount),
   };
 }
@@ -1244,6 +1270,175 @@ function createGlowPoolTexture(innerRgba, midRgba) {
   return configureTex(canvas, true);
 }
 
+function createVehicleBodyMaps() {
+  const size = 256;
+  const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
+  const rand = mulberry32(701);
+
+  // Neutral metallic flake clearcoat base (multiplied cleanly by InstancedMesh car colors)
+  cCtx.fillStyle = '#f8f9fb';
+  cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(48, 48, 48)'; // glossy clearcoat ~0.19 roughness
+  rCtx.fillRect(0, 0, size, size);
+  mCtx.fillStyle = 'rgb(198, 198, 198)'; // metallic automotive flake ~0.78
+  mCtx.fillRect(0, 0, size, size);
+
+  // Subtle metallic micro-flake sparkle across paintwork
+  for (let i = 0; i < 4200; i++) {
+    const x = Math.floor(rand() * size);
+    const y = Math.floor(rand() * size);
+    const hi = rand() > 0.5;
+    cCtx.fillStyle = hi ? 'rgba(255,255,255,0.16)' : 'rgba(210,214,220,0.14)';
+    cCtx.fillRect(x, y, 1, 1);
+    rCtx.fillStyle = hi ? 'rgba(34,34,34,0.4)' : 'rgba(66,66,66,0.4)';
+    rCtx.fillRect(x, y, 1, 1);
+    mCtx.fillStyle = hi ? 'rgba(228,228,228,0.45)' : 'rgba(168,168,168,0.45)';
+    mCtx.fillRect(x, y, 1, 1);
+  }
+
+  // Subtle panel gaps / door & hood seam lines (matte dark crevices)
+  cCtx.strokeStyle = 'rgba(70, 74, 82, 0.28)';
+  rCtx.strokeStyle = 'rgb(185, 185, 185)';
+  mCtx.strokeStyle = 'rgb(42, 42, 42)';
+  cCtx.lineWidth = 2;
+  rCtx.lineWidth = 2.5;
+  mCtx.lineWidth = 2.5;
+  for (const pos of [64, 128, 192]) {
+    cCtx.beginPath();
+    rCtx.beginPath();
+    mCtx.beginPath();
+    cCtx.moveTo(0, pos);
+    cCtx.lineTo(size, pos);
+    rCtx.moveTo(0, pos);
+    rCtx.lineTo(size, pos);
+    mCtx.moveTo(0, pos);
+    mCtx.lineTo(size, pos);
+    cCtx.stroke();
+    rCtx.stroke();
+    mCtx.stroke();
+  }
+
+  return {
+    map: configureTex(cCan, true),
+    roughnessMap: configureTex(rCan, false),
+    metalnessMap: configureTex(mCan, false),
+  };
+}
+
+function createVehicleGlassMaps() {
+  const size = 128;
+  const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
+
+  const g = cCtx.createLinearGradient(0, 0, size, size);
+  g.addColorStop(0, '#101826');
+  g.addColorStop(0.42, '#24344d');
+  g.addColorStop(0.55, '#465e7e');
+  g.addColorStop(0.68, '#1b2638');
+  g.addColorStop(1, '#0e141f');
+  cCtx.fillStyle = g;
+  cCtx.fillRect(0, 0, size, size);
+
+  // Mirror-smooth privacy glass (~0.06–0.12 roughness, ~0.88–0.96 metalness)
+  rCtx.fillStyle = 'rgb(20, 20, 20)';
+  rCtx.fillRect(0, 0, size, size);
+  mCtx.fillStyle = 'rgb(232, 232, 232)';
+  mCtx.fillRect(0, 0, size, size);
+
+  // Subtle dark rubber weather-stripping border
+  cCtx.strokeStyle = '#0c0f14';
+  rCtx.strokeStyle = 'rgb(190, 190, 190)';
+  mCtx.strokeStyle = 'rgb(24, 24, 24)';
+  cCtx.lineWidth = 6;
+  rCtx.lineWidth = 6;
+  mCtx.lineWidth = 6;
+  cCtx.strokeRect(3, 3, size - 6, size - 6);
+  rCtx.strokeRect(3, 3, size - 6, size - 6);
+  mCtx.strokeRect(3, 3, size - 6, size - 6);
+
+  return {
+    map: configureTex(cCan, true),
+    roughnessMap: configureTex(rCan, false),
+    metalnessMap: configureTex(mCan, false),
+  };
+}
+
+function createWheelMaps() {
+  const size = 128;
+  const cx = size / 2;
+  const cy = size / 2;
+  const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
+
+  // Matte vulcanized tire rubber outer field
+  cCtx.fillStyle = '#181b21';
+  cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(214, 214, 214)'; // ~0.84 matte rubber
+  rCtx.fillRect(0, 0, size, size);
+  mCtx.fillStyle = 'rgb(12, 12, 12)';
+  mCtx.fillRect(0, 0, size, size);
+
+  // Machined brushed alloy rim & 5-spoke metallic star
+  cCtx.fillStyle = '#cfd5df';
+  rCtx.fillStyle = 'rgb(58, 58, 58)'; // ~0.23 brushed alloy
+  mCtx.fillStyle = 'rgb(232, 232, 232)'; // ~0.91 bare metal
+  cCtx.beginPath();
+  rCtx.beginPath();
+  mCtx.beginPath();
+  cCtx.arc(cx, cy, 34, 0, Math.PI * 2);
+  rCtx.arc(cx, cy, 34, 0, Math.PI * 2);
+  mCtx.arc(cx, cy, 34, 0, Math.PI * 2);
+  cCtx.fill();
+  rCtx.fill();
+  mCtx.fill();
+
+  // Dark inner brake void behind alloy spokes
+  cCtx.fillStyle = '#252a33';
+  rCtx.fillStyle = 'rgb(145, 145, 145)';
+  mCtx.fillStyle = 'rgb(75, 75, 75)';
+  cCtx.beginPath();
+  rCtx.beginPath();
+  mCtx.beginPath();
+  cCtx.arc(cx, cy, 26, 0, Math.PI * 2);
+  rCtx.arc(cx, cy, 26, 0, Math.PI * 2);
+  mCtx.arc(cx, cy, 26, 0, Math.PI * 2);
+  cCtx.fill();
+  rCtx.fill();
+  mCtx.fill();
+
+  // 5 sporty alloy spokes
+  cCtx.save();
+  rCtx.save();
+  mCtx.save();
+  cCtx.translate(cx, cy);
+  rCtx.translate(cx, cy);
+  mCtx.translate(cx, cy);
+  cCtx.fillStyle = '#dce2ec';
+  rCtx.fillStyle = 'rgb(48, 48, 48)';
+  mCtx.fillStyle = 'rgb(240, 240, 240)';
+  for (let i = 0; i < 5; i++) {
+    cCtx.rotate((Math.PI * 2) / 5);
+    rCtx.rotate((Math.PI * 2) / 5);
+    mCtx.rotate((Math.PI * 2) / 5);
+    cCtx.fillRect(-4, -29, 8, 29);
+    rCtx.fillRect(-4, -29, 8, 29);
+    mCtx.fillRect(-4, -29, 8, 29);
+  }
+  cCtx.restore();
+  rCtx.restore();
+  mCtx.restore();
+
+  return {
+    map: configureTex(cCan, true),
+    roughnessMap: configureTex(rCan, false),
+    metalnessMap: configureTex(mCan, false),
+  };
+}
+
 // =============================================================================
 // Sky Dome Shader (Coastal Sunset / Twilight w/ Wispy Backlit Clouds)
 // =============================================================================
@@ -1443,16 +1638,17 @@ export function createCity(
   const groundMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
     roughnessMap: asphaltMaps.roughnessMap,
+    metalnessMap: asphaltMaps.metalnessMap,
     bumpMap: asphaltMaps.bumpMap,
     bumpScale: 0.055,
     roughness: 1.0,
-    metalness: 0.16,
+    metalness: 1.0,
   });
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.receiveShadow = true;
   groundMesh.position.y = 0;
   cityGroup.add(groundMesh);
-  track(groundGeo, groundMat, asphaltMaps.map, asphaltMaps.roughnessMap, asphaltMaps.bumpMap);
+  track(groundGeo, groundMat, asphaltMaps.map, asphaltMaps.roughnessMap, asphaltMaps.metalnessMap, asphaltMaps.bumpMap);
 
   addStaticBoxCollider(world, RAPIER, 0, -0.5, 0, physicsGroundSize, 1, physicsGroundSize);
 
@@ -2284,8 +2480,10 @@ export function createCity(
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   });
+  let amberPoolMesh = null;
   if (lampPools.length) {
-    cityGroup.add(buildInstanced(markPlaneGeo, amberPoolMat, lampPools, null, { renderOrder: 1 }));
+    amberPoolMesh = buildInstanced(markPlaneGeo, amberPoolMat, lampPools, null, { renderOrder: 1 });
+    cityGroup.add(amberPoolMesh);
   }
   const haloGeo = new THREE.SphereGeometry(0.62, 14, 10);
   const haloMat = new THREE.ShaderMaterial({
@@ -2318,8 +2516,10 @@ export function createCity(
       }
     `,
   });
+  let haloMesh = null;
   if (lampHalos.length) {
-    cityGroup.add(buildInstanced(haloGeo, haloMat, lampHalos, null, { renderOrder: 2 }));
+    haloMesh = buildInstanced(haloGeo, haloMat, lampHalos, null, { renderOrder: 2 });
+    cityGroup.add(haloMesh);
   }
   track(amberPoolTex, amberPoolMat, haloGeo, haloMat);
 
@@ -2517,20 +2717,31 @@ export function createCity(
   const carGlowPlaneGeo = new THREE.PlaneGeometry(1, 1);
   carGlowPlaneGeo.rotateX(-Math.PI / 2);
 
+  const carBodyMaps = createVehicleBodyMaps();
+  const carGlassMaps = createVehicleGlassMaps();
+  const wheelMaps = createWheelMaps();
+
   const carBodyMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.24,
-    metalness: 0.62,
+    map: carBodyMaps.map,
+    roughnessMap: carBodyMaps.roughnessMap,
+    metalnessMap: carBodyMaps.metalnessMap,
+    roughness: 1.0,
+    metalness: 1.0,
   });
   const carGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x161d29,
-    roughness: 0.08,
-    metalness: 0.85,
+    map: carGlassMaps.map,
+    roughnessMap: carGlassMaps.roughnessMap,
+    metalnessMap: carGlassMaps.metalnessMap,
+    roughness: 1.0,
+    metalness: 1.0,
   });
   const carWheelMat = new THREE.MeshStandardMaterial({
-    color: 0x14171d,
-    roughness: 0.72,
-    metalness: 0.18,
+    map: wheelMaps.map,
+    roughnessMap: wheelMaps.roughnessMap,
+    metalnessMap: wheelMaps.metalnessMap,
+    roughness: 1.0,
+    metalness: 1.0,
   });
   const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf });
   const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff2f2f });
@@ -2607,6 +2818,9 @@ export function createCity(
     carBodyMat,
     carGlassMat,
     carWheelMat,
+    ...Object.values(carBodyMaps),
+    ...Object.values(carGlassMaps),
+    ...Object.values(wheelMaps),
     headlightMat,
     taillightMat,
     headlightPoolTex,
@@ -2741,6 +2955,15 @@ export function createCity(
     },
     getTrafficSnapshot() {
       return trafficCoords;
+    },
+    setQuality(tier) {
+      const showGlows = tier !== 'low';
+      if (amberPoolMesh) amberPoolMesh.visible = showGlows;
+      if (haloMesh) haloMesh.visible = showGlows;
+      carHeadPoolMesh.visible = showGlows;
+      carTailPoolMesh.visible = showGlows;
+      carBodyMesh.castShadow = tier !== 'low';
+      carWheelMesh.castShadow = tier === 'high';
     },
     update(camera, elapsedTimeSec = 0, playerPos = null) {
       const dt = Math.min(0.05, Math.max(0, elapsedTimeSec - lastTrafficTime));

@@ -218,8 +218,45 @@ body {
 .hud-top-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   pointer-events: auto;
+}
+
+.quality-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 18px rgba(7, 15, 28, 0.18);
+}
+
+.quality-btn {
+  border: 0;
+  background: transparent;
+  color: var(--hud-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 5px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.quality-btn.is-active {
+  background: rgba(245, 176, 39, 0.88);
+  color: #111827;
+}
+
+.quality-btn:active {
+  transform: scale(0.93);
 }
 
 .hud-icon-btn {

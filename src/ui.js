@@ -59,6 +59,11 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
       </div>
 
       <div class="hud-top-actions">
+        <div class="quality-toggle" id="quality-toggle" role="group" aria-label="Graphics quality">
+          <button type="button" class="quality-btn" data-quality="low" aria-pressed="false">Low</button>
+          <button type="button" class="quality-btn" data-quality="medium" aria-pressed="false">Med</button>
+          <button type="button" class="quality-btn" data-quality="high" aria-pressed="false">High</button>
+        </div>
         <button
           type="button"
           id="btn-fullscreen"
@@ -138,11 +143,14 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   const btnJump = hudRoot.querySelector('#btn-jump');
   const btnRespawn = hudRoot.querySelector('#btn-respawn');
   const btnFullscreen = hudRoot.querySelector('#btn-fullscreen');
+  const qualityToggle = hudRoot.querySelector('#quality-toggle');
+  const qualityBtns = Array.from(qualityToggle.querySelectorAll('.quality-btn'));
   const minimapCanvas = hudRoot.querySelector('#minimap-canvas');
   const minimapCtx = minimapCanvas.getContext('2d');
   const fpsEl = hudRoot.querySelector('#hud-fps');
   const speedEl = hudRoot.querySelector('#hud-speed');
   const headingEl = hudRoot.querySelector('#hud-heading');
+  let minimapIntervalMs = 45;
 
   // Touch & pointer state (independent pointerId per control for seamless multi-touch)
   let joyPointerId = null;
@@ -466,8 +474,34 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
   btnSprint.addEventListener('pointercancel', onSprintUp);
   btnSprint.addEventListener('pointerleave', onSprintUp);
 
+  const setQuality = (tier, nextMinimapMs) => {
+    if (typeof nextMinimapMs === 'number' && nextMinimapMs > 0) {
+      minimapIntervalMs = nextMinimapMs;
+    }
+    for (const btn of qualityBtns) {
+      const active = btn.dataset.quality === tier;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  };
+
+  const onQualityClick = (e) => {
+    const btn = e.target.closest('.quality-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const tier = btn.dataset.quality;
+    if (!tier) return;
+    haptic(8);
+    if (callbacks.onQualityChange) callbacks.onQualityChange(tier);
+  };
+
   btnRespawn.addEventListener('pointerdown', onRespawnClick);
   btnFullscreen.addEventListener('pointerdown', onFullscreenClick);
+  qualityToggle.addEventListener('pointerdown', onQualityClick);
+  if (callbacks.initialQuality) {
+    setQuality(callbacks.initialQuality);
+  }
 
   window.addEventListener('keydown', onKeyDown, { passive: false });
   window.addEventListener('keyup', onKeyUp);
@@ -528,11 +562,11 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     }
   };
 
-  // GTA-style rotating circular radar minimap (~20 Hz throttle for zero mobile CPU spike)
+  // GTA-style rotating circular radar minimap (throttled per quality preset for smooth mobile frame pacing)
   const updateMinimap = (tel, traffic) => {
     if (!minimapCtx || !tel) return;
     const now = performance.now();
-    if (now - lastMinimapTime < 45) return;
+    if (now - lastMinimapTime < minimapIntervalMs) return;
     lastMinimapTime = now;
 
     const ctx = minimapCtx;
@@ -679,6 +713,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
 
     btnRespawn.removeEventListener('pointerdown', onRespawnClick);
     btnFullscreen.removeEventListener('pointerdown', onFullscreenClick);
+    qualityToggle.removeEventListener('pointerdown', onQualityClick);
 
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
@@ -698,6 +733,7 @@ export function createUI(hudRoot, canvasContainer, callbacks = {}) {
     consumeLookDelta,
     updateStats,
     updateMinimap,
+    setQuality,
     dispose,
   };
 }

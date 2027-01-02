@@ -83,12 +83,18 @@ function createContactShadowTexture() {
 function createBomberFabricMaps() {
   const size = 128;
   const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
   const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
   const rand = mulberry32(901);
 
   // Dark olive-brown weathered leather jacket grain
   cCtx.fillStyle = '#3d3124';
   cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(142,142,142)'; // ~0.56 semi-matte leather
+  rCtx.fillRect(0, 0, size, size);
+  mCtx.fillStyle = 'rgb(28,28,28)'; // ~0.11 waxed leather sheen
+  mCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, size, size);
 
@@ -97,10 +103,17 @@ function createBomberFabricMaps() {
     const y = rand() * size;
     const r = 8 + rand() * 18;
     const g = cCtx.createRadialGradient(x, y, 1, x, y, r);
-    g.addColorStop(0, rand() > 0.5 ? 'rgba(92,72,52,0.16)' : 'rgba(22,17,12,0.2)');
+    const shiny = rand() > 0.5;
+    g.addColorStop(0, shiny ? 'rgba(92,72,52,0.18)' : 'rgba(22,17,12,0.2)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     cCtx.fillStyle = g;
     cCtx.fillRect(x - r, y - r, r * 2, r * 2);
+
+    const rg = rCtx.createRadialGradient(x, y, 1, x, y, r);
+    rg.addColorStop(0, shiny ? 'rgba(94,94,94,0.65)' : 'rgba(176,176,176,0.55)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    rCtx.fillStyle = rg;
+    rCtx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   for (let i = 0; i < 1400; i++) {
     const x = Math.floor(rand() * size);
@@ -114,6 +127,8 @@ function createBomberFabricMaps() {
 
   return {
     map: configureTex(cCan, true, 2),
+    roughnessMap: configureTex(rCan, false, 2),
+    metalnessMap: configureTex(mCan, false, 2),
     bumpMap: configureTex(bCan, false, 2),
   };
 }
@@ -121,24 +136,33 @@ function createBomberFabricMaps() {
 function createCargoTwillMaps() {
   const size = 128;
   const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
   const { canvas: bCan, ctx: bCtx } = makeCanvas(size);
   const rand = mulberry32(911);
 
   // Dark indigo-slate fitted denim jeans weave
   cCtx.fillStyle = '#253447';
   cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(224,224,224)'; // ~0.88 matte denim twill
+  rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, size, size);
 
   cCtx.strokeStyle = 'rgba(160,185,220,0.055)';
   bCtx.strokeStyle = 'rgba(155,155,155,0.45)';
+  rCtx.strokeStyle = 'rgba(205,205,205,0.45)';
   cCtx.lineWidth = 1;
+  rCtx.lineWidth = 1;
   bCtx.lineWidth = 1;
   for (let i = -size; i < size * 2; i += 3) {
     cCtx.beginPath();
     cCtx.moveTo(i, 0);
     cCtx.lineTo(i + size, size);
     cCtx.stroke();
+    rCtx.beginPath();
+    rCtx.moveTo(i, 0);
+    rCtx.lineTo(i + size, size);
+    rCtx.stroke();
     bCtx.beginPath();
     bCtx.moveTo(i, 0);
     bCtx.lineTo(i + size, size);
@@ -150,7 +174,70 @@ function createCargoTwillMaps() {
   }
   return {
     map: configureTex(cCan, true, 2),
+    roughnessMap: configureTex(rCan, false, 2),
     bumpMap: configureTex(bCan, false, 2),
+  };
+}
+
+function createMetalAccentMaps(baseHex, seed) {
+  const size = 128;
+  const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
+  const rand = mulberry32(seed);
+
+  cCtx.fillStyle = baseHex;
+  cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(78,78,78)'; // ~0.31 brushed metal
+  rCtx.fillRect(0, 0, size, size);
+  mCtx.fillStyle = 'rgb(228,228,228)'; // ~0.89 metallic
+  mCtx.fillRect(0, 0, size, size);
+
+  for (let y = 0; y < size; y += 2) {
+    const streak = rand() > 0.5;
+    cCtx.fillStyle = streak ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+    cCtx.fillRect(0, y, size, 1);
+    rCtx.fillStyle = streak ? 'rgba(54,54,54,0.6)' : 'rgba(112,112,112,0.5)';
+    rCtx.fillRect(0, y, size, 1);
+    mCtx.fillStyle = streak ? 'rgba(246,246,246,0.5)' : 'rgba(196,196,196,0.5)';
+    mCtx.fillRect(0, y, size, 1);
+  }
+
+  return {
+    map: configureTex(cCan, true),
+    roughnessMap: configureTex(rCan, false),
+    metalnessMap: configureTex(mCan, false),
+  };
+}
+
+function createBootLeatherMaps() {
+  const size = 128;
+  const { canvas: cCan, ctx: cCtx } = makeCanvas(size);
+  const { canvas: rCan, ctx: rCtx } = makeCanvas(size);
+  const { canvas: mCan, ctx: mCtx } = makeCanvas(size);
+  const rand = mulberry32(941);
+
+  cCtx.fillStyle = '#18191d';
+  cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(118,118,118)';
+  rCtx.fillRect(0, 0, size, size);
+  mCtx.fillStyle = 'rgb(34,34,34)';
+  mCtx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 950; i++) {
+    const x = Math.floor(rand() * size);
+    const y = Math.floor(rand() * size);
+    const scuff = rand() > 0.6;
+    cCtx.fillStyle = scuff ? 'rgba(58,58,64,0.16)' : 'rgba(8,8,10,0.22)';
+    cCtx.fillRect(x, y, 2, 2);
+    rCtx.fillStyle = scuff ? 'rgba(86,86,86,0.55)' : 'rgba(156,156,156,0.45)';
+    rCtx.fillRect(x, y, 3, 2);
+  }
+
+  return {
+    map: configureTex(cCan, true),
+    roughnessMap: configureTex(rCan, false),
+    metalnessMap: configureTex(mCan, false),
   };
 }
 
@@ -216,36 +303,79 @@ function buildCharacterRig() {
 
   const bomberMaps = createBomberFabricMaps();
   const cargoMaps = createCargoTwillMaps();
+  const bronzeMaps = createMetalAccentMaps('#9c8258', 951);
+  const gunmetalMaps = createMetalAccentMaps('#4e5460', 961);
+  const bootMaps = createBootLeatherMaps();
   const hairTex = createHairTexture();
   const skinTex = createFaceTexture();
-  disposables.push(bomberMaps.map, bomberMaps.bumpMap, cargoMaps.map, cargoMaps.bumpMap, hairTex, skinTex);
+  disposables.push(
+    bomberMaps.map,
+    bomberMaps.roughnessMap,
+    bomberMaps.metalnessMap,
+    bomberMaps.bumpMap,
+    cargoMaps.map,
+    cargoMaps.roughnessMap,
+    cargoMaps.bumpMap,
+    ...Object.values(bronzeMaps),
+    ...Object.values(gunmetalMaps),
+    ...Object.values(bootMaps),
+    hairTex,
+    skinTex
+  );
 
-  // Outfit palette matching coastal dusk reference screenshots
+  // Outfit palette matching coastal dusk reference screenshots with full PBR maps
   const jacketMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: bomberMaps.map,
+      roughnessMap: bomberMaps.roughnessMap,
+      metalnessMap: bomberMaps.metalnessMap,
       bumpMap: bomberMaps.bumpMap,
       bumpScale: 0.02,
-      roughness: 0.48,
-      metalness: 0.12,
+      roughness: 1.0,
+      metalness: 1.0,
     })
   );
   const jacketTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x26201a, roughness: 0.72, metalness: 0.06 })); // dark leather hem/cuffs
-  const bronzeZipMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9c8258, roughness: 0.36, metalness: 0.76 })); // muted brass zipper
+  const bronzeZipMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: bronzeMaps.map,
+      roughnessMap: bronzeMaps.roughnessMap,
+      metalnessMap: bronzeMaps.metalnessMap,
+      roughness: 1.0,
+      metalness: 1.0,
+    })
+  ); // brushed anodized bronze zipper & buckle
   const hoodieMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x282b31, roughness: 0.9, metalness: 0.02 })); // dark charcoal hoodie fleece
   const cargoMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: cargoMaps.map,
+      roughnessMap: cargoMaps.roughnessMap,
       bumpMap: cargoMaps.bumpMap,
       bumpScale: 0.018,
-      roughness: 0.86,
+      roughness: 1.0,
       metalness: 0.02,
     })
   );
   const cargoSeamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a2433, roughness: 0.9, metalness: 0.02 }));
-  const bootLeatherMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.42, metalness: 0.14 }));
+  const bootLeatherMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: bootMaps.map,
+      roughnessMap: bootMaps.roughnessMap,
+      metalnessMap: bootMaps.metalnessMap,
+      roughness: 1.0,
+      metalness: 1.0,
+    })
+  );
   const bootSoleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0e0f12, roughness: 0.78, metalness: 0.06 }));
-  const eyeletMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x454a54, roughness: 0.34, metalness: 0.75 }));
+  const eyeletMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: gunmetalMaps.map,
+      roughnessMap: gunmetalMaps.roughnessMap,
+      metalnessMap: gunmetalMaps.metalnessMap,
+      roughness: 1.0,
+      metalness: 1.0,
+    })
+  );
   const skinMat = trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.66, metalness: 0.02 }));
   const stubbleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b5240, roughness: 0.92, metalness: 0.0, transparent: true, opacity: 0.55 }));
   const hairMat = trackMat(new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.86, metalness: 0.02 }));

@@ -7,8 +7,55 @@ import { createUI } from './ui.js';
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
 const MAX_SUBSTEPS = 4;
-const SHADOW_RANGE = 48;
-const SHADOW_MAP_SIZE = 1024;
+const QUALITY_STORAGE_KEY = 'sbc_quality';
+
+const QUALITY_PRESETS = {
+  low: {
+    dprCap: 1.0,
+    shadows: false,
+    shadowSize: 512,
+    shadowRange: 28,
+    envIntensity: 0.45,
+    fogNear: 58,
+    fogFar: 205,
+    exposure: 1.12,
+    minimapMs: 120,
+  },
+  medium: {
+    dprCap: 1.5,
+    shadows: true,
+    shadowSize: 1024,
+    shadowRange: 36,
+    envIntensity: 0.68,
+    fogNear: 72,
+    fogFar: 248,
+    exposure: 1.08,
+    minimapMs: 65,
+  },
+  high: {
+    dprCap: 2.0,
+    shadows: true,
+    shadowSize: 2048,
+    shadowRange: 48,
+    envIntensity: 0.84,
+    fogNear: 78,
+    fogFar: 278,
+    exposure: 1.08,
+    minimapMs: 40,
+  },
+};
+
+function getInitialQuality() {
+  try {
+    const saved = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (saved && QUALITY_PRESETS[saved]) return saved;
+  } catch {
+    // Ignore storage access errors in restricted private webviews
+  }
+  const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  return isTouch ? 'medium' : 'high';
+}
+
 // Low coastal sunset sun sweeping diagonally ahead-left down the boulevard
 const SUN_DIR = new THREE.Vector3(-0.42, 0.25, -0.87).normalize();
 // Shared exact hex color across scene background, distance fog, and dusk sky dome horizon
@@ -62,17 +109,42 @@ function createProceduralEnvironment(renderer, sunDir, horizonHex) {
   });
   envScene.add(new THREE.Mesh(sphereGeo, sphereMat));
 
+  // Studio-style directional softbox bounce cards for crisp metallic/clearcoat/glass highlights
+  const panelGeo = new THREE.PlaneGeometry(18, 9);
+  const keyPanelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.55, 1.05), side: THREE.DoubleSide });
+  const keyPanel = new THREE.Mesh(panelGeo, keyPanelMat);
+  keyPanel.position.copy(sunDir).multiplyScalar(22);
+  keyPanel.lookAt(0, 0, 0);
+  envScene.add(keyPanel);
+
+  const rimPanelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 1.25, 1.95), side: THREE.DoubleSide });
+  const rimPanel = new THREE.Mesh(panelGeo, rimPanelMat);
+  rimPanel.position.set(-sunDir.x * 22, 10, -sunDir.z * 22);
+  rimPanel.lookAt(0, 0, 0);
+  envScene.add(rimPanel);
+
+  const skyCardGeo = new THREE.PlaneGeometry(24, 24);
+  const skyCardMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 1.15, 1.5), side: THREE.DoubleSide });
+  const skyCard = new THREE.Mesh(skyCardGeo, skyCardMat);
+  skyCard.position.set(0, 26, 0);
+  skyCard.rotation.x = Math.PI / 2;
+  envScene.add(skyCard);
+
   const envRT = pmrem.fromScene(envScene, 0.03);
   sphereGeo.dispose();
   sphereMat.dispose();
+  panelGeo.dispose();
+  keyPanelMat.dispose();
+  rimPanelMat.dispose();
+  skyCardGeo.dispose();
+  skyCardMat.dispose();
   pmrem.dispose();
   return envRT;
 }
 
-function getMobileSafeDpr() {
+function getDprForPreset(preset) {
   const raw = window.devicePixelRatio || 1;
-  const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  return Math.min(raw, isTouch ? 1.75 : 2);
+  return Math.min(raw, preset.dprCap);
 }
 
 // Logical landscape stage size (when phone is upright portrait, CSS rotates .app-root 90deg!)
@@ -110,17 +182,20 @@ async function bootstrap() {
   const world = new RAPIER.World({ x: 0, y: -20, z: 0 });
   world.timestep = FIXED_DT;
 
+  let activeQuality = getInitialQuality();
+  let activePreset = QUALITY_PRESETS[activeQuality];
+
   // WebGL2 renderer tuned for smooth 60 FPS on mobile screens
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
     stencil: false,
   });
-  renderer.setPixelRatio(getMobileSafeDpr());
+  renderer.setPixelRatio(getDprForPreset(activePreset));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = true;
+  renderer.toneMappingExposure = activePreset.exposure;
+  renderer.shadowMap.enabled = activePreset.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   canvasContainer.appendChild(renderer.domElement);
 
@@ -130,12 +205,12 @@ async function bootstrap() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON_HAZE_COLOR);
   // Soft rose-lavender dusk horizon haze seamlessly matching the sunset sky dome
-  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, 78, 275);
+  scene.fog = new THREE.Fog(HORIZON_HAZE_COLOR, activePreset.fogNear, activePreset.fogFar);
 
-  // Coastal dusk PMREM environment map for glossy supercars, glass, and damp road reflections
+  // Studio + coastal dusk PMREM environment map for metallic accents, clearcoat cars, glass, and damp road reflections
   const envRT = createProceduralEnvironment(renderer, SUN_DIR, HORIZON_HAZE_COLOR);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.72;
+  scene.environmentIntensity = activePreset.envIntensity;
 
   // Always-widescreen landscape third-person perspective camera
   const camera = new THREE.PerspectiveCamera(
@@ -151,12 +226,12 @@ async function bootstrap() {
 
   const sunLight = new THREE.DirectionalLight(0xffb57a, 2.15);
   sunLight.position.copy(SUN_DIR).multiplyScalar(92);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-  sunLight.shadow.camera.left = -SHADOW_RANGE;
-  sunLight.shadow.camera.right = SHADOW_RANGE;
-  sunLight.shadow.camera.top = SHADOW_RANGE;
-  sunLight.shadow.camera.bottom = -SHADOW_RANGE;
+  sunLight.castShadow = activePreset.shadows;
+  sunLight.shadow.mapSize.set(activePreset.shadowSize, activePreset.shadowSize);
+  sunLight.shadow.camera.left = -activePreset.shadowRange;
+  sunLight.shadow.camera.right = activePreset.shadowRange;
+  sunLight.shadow.camera.top = activePreset.shadowRange;
+  sunLight.shadow.camera.bottom = -activePreset.shadowRange;
   sunLight.shadow.camera.near = 15;
   sunLight.shadow.camera.far = 230;
   sunLight.shadow.bias = -0.00045;
@@ -172,22 +247,76 @@ async function bootstrap() {
   // Build modular world, player, and touch HUD
   const city = createCity(scene, world, RAPIER, SUN_DIR, HORIZON_HAZE_COLOR);
   const player = createPlayer(scene, world, RAPIER, camera, city.spawnPosition);
-  const ui = createUI(hudRoot, canvasContainer, {
+
+  let ui = null;
+  const applyQuality = (tier, persist = true) => {
+    if (!QUALITY_PRESETS[tier]) return;
+    activeQuality = tier;
+    activePreset = QUALITY_PRESETS[tier];
+    if (persist) {
+      try {
+        window.localStorage.setItem(QUALITY_STORAGE_KEY, tier);
+      } catch {
+        // Ignore storage write errors
+      }
+    }
+
+    const { width, height } = getLandscapeStageSize();
+    renderer.setPixelRatio(getDprForPreset(activePreset));
+    renderer.setSize(width, height, false);
+    renderer.toneMappingExposure = activePreset.exposure;
+
+    const sizeChanged = sunLight.shadow.mapSize.x !== activePreset.shadowSize;
+    renderer.shadowMap.enabled = activePreset.shadows;
+    sunLight.castShadow = activePreset.shadows;
+    if (sizeChanged) {
+      sunLight.shadow.mapSize.set(activePreset.shadowSize, activePreset.shadowSize);
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+    }
+    sunLight.shadow.camera.left = -activePreset.shadowRange;
+    sunLight.shadow.camera.right = activePreset.shadowRange;
+    sunLight.shadow.camera.top = activePreset.shadowRange;
+    sunLight.shadow.camera.bottom = -activePreset.shadowRange;
+    sunLight.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+
+    scene.environmentIntensity = activePreset.envIntensity;
+    scene.fog.near = activePreset.fogNear;
+    scene.fog.far = activePreset.fogFar;
+
+    city.setQuality(tier);
+    if (ui) ui.setQuality(tier, activePreset.minimapMs);
+  };
+
+  ui = createUI(hudRoot, canvasContainer, {
+    initialQuality: activeQuality,
     onRespawn: () => {
       player.respawn();
     },
+    onQualityChange: (tier) => {
+      applyQuality(tier, true);
+    },
   });
+  applyQuality(activeQuality, false);
 
   // Step once so ground raycasts settle before first visual frame
   world.step();
   player.fixedUpdate(FIXED_DT, { moveX: 0, moveY: 0, sprint: false, jumpPressed: false });
   player.updateVisuals(FIXED_DT, 0, 0);
 
-  // Keep directional shadow frustum texel-snapped around the player
-  const texelWorldSize = (SHADOW_RANGE * 2) / SHADOW_MAP_SIZE;
-  const updateSunShadowFollow = (px, pz) => {
-    const snapX = Math.floor(px / texelWorldSize) * texelWorldSize;
-    const snapZ = Math.floor(pz / texelWorldSize) * texelWorldSize;
+  // Keep directional shadow frustum texel-snapped and biased forward along camera view direction
+  const updateSunShadowFollow = (px, pz, camYaw = 0) => {
+    if (!activePreset.shadows) return;
+    const range = activePreset.shadowRange;
+    const texelWorldSize = (range * 2) / activePreset.shadowSize;
+    const biasDist = range * 0.28;
+    const targetX = px - Math.sin(camYaw) * biasDist;
+    const targetZ = pz - Math.cos(camYaw) * biasDist;
+    const snapX = Math.floor(targetX / texelWorldSize) * texelWorldSize;
+    const snapZ = Math.floor(targetZ / texelWorldSize) * texelWorldSize;
     sunLight.target.position.set(snapX, 0, snapZ);
     sunLight.position.set(
       snapX + SUN_DIR.x * 92,
@@ -198,12 +327,22 @@ async function bootstrap() {
 
   // Resize & orientation handling (always maintains landscape canvas aspect!)
   let resizeTimer = 0;
+  let lastStageW = initialStage.width;
+  let lastStageH = initialStage.height;
   const handleResize = () => {
     const { width, height } = getLandscapeStageSize();
+    lastStageW = width;
+    lastStageH = height;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(getMobileSafeDpr());
+    renderer.setPixelRatio(getDprForPreset(activePreset));
     renderer.setSize(width, height, false);
+  };
+  const syncViewportIfChanged = () => {
+    const { width, height } = getLandscapeStageSize();
+    if (width !== lastStageW || height !== lastStageH) {
+      handleResize();
+    }
   };
   const onOrientationChange = () => {
     clearTimeout(resizeTimer);
@@ -254,6 +393,12 @@ async function bootstrap() {
     get fps() {
       return Math.round(smoothedFps);
     },
+    get quality() {
+      return activeQuality;
+    },
+    setQuality(tier) {
+      applyQuality(tier, true);
+    },
     get city() {
       return city.stats;
     },
@@ -262,6 +407,11 @@ async function bootstrap() {
     },
     get render() {
       return {
+        quality: activeQuality,
+        dpr: renderer.getPixelRatio(),
+        shadowsEnabled: renderer.shadowMap.enabled,
+        shadowSize: activePreset.shadowSize,
+        shadowRange: activePreset.shadowRange,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         geometries: renderer.info.memory.geometries,
@@ -272,8 +422,8 @@ async function bootstrap() {
 
   // Render first frame & smoothly reveal viewport
   const startTel = player.getTelemetry();
-  updateSunShadowFollow(startTel.x, startTel.z);
-  city.update(camera, 0);
+  updateSunShadowFollow(startTel.x, startTel.z, startTel.camYaw);
+  city.update(camera, 0, startTel);
   renderer.render(scene, camera);
   requestAnimationFrame(() => {
     loadingOverlay.classList.add('is-hidden');
@@ -282,6 +432,7 @@ async function bootstrap() {
   const frame = (now) => {
     rafId = requestAnimationFrame(frame);
     if (isPaused || contextLost) return;
+    syncViewportIfChanged();
 
     const rawDt = (now - lastTime) / 1000;
     lastTime = now;
@@ -314,7 +465,7 @@ async function bootstrap() {
     player.updateVisuals(dt, dx, dy);
 
     const tel = player.getTelemetry();
-    updateSunShadowFollow(tel.x, tel.z);
+    updateSunShadowFollow(tel.x, tel.z, tel.camYaw);
     city.update(camera, elapsedSec, tel);
 
     renderer.render(scene, camera);
